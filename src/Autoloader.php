@@ -1,13 +1,13 @@
 <?php
 /**
- * PSR-4 style autoloader for MetricCraft.
+ * PSR-4 style autoloader for KMBK Metric Engine.
  *
- * @package MetricCraft
+ * @package KMBKMetricEngine
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft;
+namespace KMBKMetricEngine;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,13 +20,13 @@ final class Autoloader {
 	}
 
 	public static function autoload( string $class ): void {
-		$prefix = 'MetricCraft\\';
+		$prefix = 'KMBKMetricEngine\\';
 		if ( 0 !== strpos( $class, $prefix ) ) {
 			return;
 		}
 
 		$relative = substr( $class, strlen( $prefix ) );
-		$file     = METRICCRAFT_PATH . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
+		$file     = KMBK_METRIC_ENGINE_PATH . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
 
 		if ( file_exists( $file ) ) {
 			require_once $file;

@@ -2,12 +2,12 @@
 /**
  * Repository for Custom, Outbound, Download, Search & Goal Events.
  *
- * @package MetricCraft\Database
+ * @package KMBKMetricEngine\Database
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Database;
+namespace KMBKMetricEngine\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -17,7 +17,7 @@ class EventRepository {
 
 	public function table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'mcft_events';
+		return $wpdb->prefix . 'kmbkmt_events';
 	}
 
 	/**

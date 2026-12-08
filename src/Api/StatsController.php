@@ -2,17 +2,17 @@
 /**
  * Authenticated Admin Analytics Query REST Controller.
  *
- * Route: GET /wp-json/metriccraft/v1/stats
+ * Route: GET /wp-json/kmbk-metric-engine/v1/stats
  *
- * @package MetricCraft\Api
+ * @package KMBKMetricEngine\Api
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Api;
+namespace KMBKMetricEngine\Api;
 
-use MetricCraft\Database\AnalyticsRepository;
-use MetricCraft\Database\EventRepository;
+use KMBKMetricEngine\Database\AnalyticsRepository;
+use KMBKMetricEngine\Database\EventRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -34,13 +34,13 @@ class StatsController {
 
 	public function register_routes(): void {
 		register_rest_route(
-			'metriccraft/v1',
+			'kmbk-metric-engine/v1',
 			'/stats',
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get_stats' ),
 				'permission_callback' => static function (): bool {
-					return (bool) apply_filters( 'metriccraft_can_view_stats', current_user_can( 'manage_options' ) );
+					return (bool) apply_filters( 'kmbk_metric_engine_can_view_stats', current_user_can( 'manage_options' ) );
 				},
 			)
 		);
@@ -63,7 +63,7 @@ class StatsController {
 				$prev_start  = $prev_day . ' 00:00:00';
 				$prev_end    = $prev_day . ' 23:59:59';
 				$granularity = 'hour';
-				$label       = __( 'Today', 'metriccraft' );
+				$label       = __( 'Today', 'kmbk-metric-engine' );
 				break;
 
 			case 'yesterday':
@@ -74,7 +74,7 @@ class StatsController {
 				$prev_start  = $prev . ' 00:00:00';
 				$prev_end    = $prev . ' 23:59:59';
 				$granularity = 'hour';
-				$label       = __( 'Yesterday', 'metriccraft' );
+				$label       = __( 'Yesterday', 'kmbk-metric-engine' );
 				break;
 
 			case '7d':
@@ -83,7 +83,7 @@ class StatsController {
 				$prev_start  = gmdate( 'Y-m-d', $now_ts - ( 13 * DAY_IN_SECONDS ) ) . ' 00:00:00';
 				$prev_end    = gmdate( 'Y-m-d', $now_ts - ( 7 * DAY_IN_SECONDS ) ) . ' 23:59:59';
 				$granularity = 'day';
-				$label       = __( 'Last 7 Days', 'metriccraft' );
+				$label       = __( 'Last 7 Days', 'kmbk-metric-engine' );
 				break;
 
 			case '90d':
@@ -92,7 +92,7 @@ class StatsController {
 				$prev_start  = gmdate( 'Y-m-d', $now_ts - ( 179 * DAY_IN_SECONDS ) ) . ' 00:00:00';
 				$prev_end    = gmdate( 'Y-m-d', $now_ts - ( 90 * DAY_IN_SECONDS ) ) . ' 23:59:59';
 				$granularity = 'day';
-				$label       = __( 'Last 90 Days', 'metriccraft' );
+				$label       = __( 'Last 90 Days', 'kmbk-metric-engine' );
 				break;
 
 			case '365d':
@@ -101,7 +101,7 @@ class StatsController {
 				$prev_start  = gmdate( 'Y-m-d', $now_ts - ( 729 * DAY_IN_SECONDS ) ) . ' 00:00:00';
 				$prev_end    = gmdate( 'Y-m-d', $now_ts - ( 365 * DAY_IN_SECONDS ) ) . ' 23:59:59';
 				$granularity = 'day';
-				$label       = __( 'Last 12 Months', 'metriccraft' );
+				$label       = __( 'Last 12 Months', 'kmbk-metric-engine' );
 				break;
 
 			case 'custom':
@@ -126,7 +126,7 @@ class StatsController {
 				$prev_start  = gmdate( 'Y-m-d', $now_ts - ( 59 * DAY_IN_SECONDS ) ) . ' 00:00:00';
 				$prev_end    = gmdate( 'Y-m-d', $now_ts - ( 30 * DAY_IN_SECONDS ) ) . ' 23:59:59';
 				$granularity = 'day';
-				$label       = __( 'Last 30 Days', 'metriccraft' );
+				$label       = __( 'Last 30 Days', 'kmbk-metric-engine' );
 				break;
 		}
 
@@ -206,7 +206,7 @@ class StatsController {
 			),
 		);
 
-		$payload = (array) apply_filters( 'metriccraft_stats_response', $payload, $bounds, $filters );
+		$payload = (array) apply_filters( 'kmbk_metric_engine_stats_response', $payload, $bounds, $filters );
 
 		return new \WP_REST_Response( $payload, 200 );
 	}

@@ -2,12 +2,12 @@
 /**
  * Lightweight pure-PHP User-Agent parser for Device Type, Browser, and OS.
  *
- * @package MetricCraft\Tracking
+ * @package KMBKMetricEngine\Tracking
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Tracking;
+namespace KMBKMetricEngine\Tracking;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;

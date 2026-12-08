@@ -1,13 +1,13 @@
 <?php
 /**
- * Database schema installer for MetricCraft custom tables.
+ * Database schema installer for KMBK Metric Engine custom tables.
  *
- * @package MetricCraft\Database
+ * @package KMBKMetricEngine\Database
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Database;
+namespace KMBKMetricEngine\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -21,10 +21,10 @@ final class Schema {
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
 		$charset     = $wpdb->get_charset_collate();
-		$pageviews   = $wpdb->prefix . 'mcft_pageviews';
-		$daily_stats = $wpdb->prefix . 'mcft_daily_stats';
-		$events      = $wpdb->prefix . 'mcft_events';
-		$goals       = $wpdb->prefix . 'mcft_goals';
+		$pageviews   = $wpdb->prefix . 'kmbkmt_pageviews';
+		$daily_stats = $wpdb->prefix . 'kmbkmt_daily_stats';
+		$events      = $wpdb->prefix . 'kmbkmt_events';
+		$goals       = $wpdb->prefix . 'kmbkmt_goals';
 
 		$sql_pageviews = "CREATE TABLE {$pageviews} (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

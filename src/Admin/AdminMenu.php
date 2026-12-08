@@ -1,16 +1,16 @@
 <?php
 /**
- * WordPress Admin Menu & Asset Loader for MetricCraft.
+ * WordPress Admin Menu & Asset Loader for KMBK Metric Engine.
  *
- * @package MetricCraft\Admin
+ * @package KMBKMetricEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Admin;
+namespace KMBKMetricEngine\Admin;
 
-use MetricCraft\Database\AnalyticsRepository;
-use MetricCraft\Database\EventRepository;
+use KMBKMetricEngine\Database\AnalyticsRepository;
+use KMBKMetricEngine\Database\EventRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -34,65 +34,65 @@ class AdminMenu {
 
 	public function register_menus(): void {
 		add_menu_page(
-			__( 'MetricCraft Analytics', 'metriccraft' ),
-			__( 'MetricCraft', 'metriccraft' ),
+			__( 'KMBK Metric Engine Analytics', 'kmbk-metric-engine' ),
+			__( 'KMBK Metric Engine', 'kmbk-metric-engine' ),
 			'manage_options',
-			'metriccraft',
+			'kmbk-metric-engine',
 			array( $this->dashboard, 'render' ),
 			'dashicons-chart-area',
 			3
 		);
 
 		add_submenu_page(
-			'metriccraft',
-			__( 'Analytics Dashboard', 'metriccraft' ),
-			__( 'Dashboard', 'metriccraft' ),
+			'kmbk-metric-engine',
+			__( 'Analytics Dashboard', 'kmbk-metric-engine' ),
+			__( 'Dashboard', 'kmbk-metric-engine' ),
 			'manage_options',
-			'metriccraft',
+			'kmbk-metric-engine',
 			array( $this->dashboard, 'render' )
 		);
 
-		do_action( 'metriccraft_register_submenus' );
+		do_action( 'kmbk_metric_engine_register_submenus' );
 
 		add_submenu_page(
-			'metriccraft',
-			__( 'MetricCraft Settings', 'metriccraft' ),
-			__( 'Settings', 'metriccraft' ),
+			'kmbk-metric-engine',
+			__( 'KMBK Metric Engine Settings', 'kmbk-metric-engine' ),
+			__( 'Settings', 'kmbk-metric-engine' ),
 			'manage_options',
-			'metriccraft-settings',
+			'kmbk-metric-engine-settings',
 			array( $this->settings, 'render' )
 		);
 	}
 
 	public function enqueue_assets( string $hook_suffix ): void {
-		if ( false === strpos( $hook_suffix, 'metriccraft' ) ) {
+		if ( false === strpos( $hook_suffix, 'kmbk-metric-engine' ) ) {
 			return;
 		}
 
 		wp_enqueue_style(
-			'metriccraft-admin',
-			METRICCRAFT_URL . 'assets/css/admin.css',
+			'kmbk-metric-engine-admin',
+			KMBK_METRIC_ENGINE_URL . 'assets/css/admin.css',
 			array(),
-			METRICCRAFT_VERSION
+			KMBK_METRIC_ENGINE_VERSION
 		);
 
-		if ( 'toplevel_page_metriccraft' === $hook_suffix ) {
+		if ( 'toplevel_page_kmbk-metric-engine' === $hook_suffix ) {
 			wp_enqueue_script(
-				'metriccraft-dashboard',
-				METRICCRAFT_URL . 'assets/js/dashboard.js',
+				'kmbk-metric-engine-dashboard',
+				KMBK_METRIC_ENGINE_URL . 'assets/js/dashboard.js',
 				array(),
-				METRICCRAFT_VERSION,
+				KMBK_METRIC_ENGINE_VERSION,
 				true
 			);
 
 			wp_add_inline_script(
-				'metriccraft-dashboard',
-				'window.metriccraftAdmin = ' . wp_json_encode(
+				'kmbk-metric-engine-dashboard',
+				'window.kmbkMetricEngineAdmin = ' . wp_json_encode(
 					array(
-						'statsUrl' => esc_url_raw( rest_url( 'metriccraft/v1/stats' ) ),
+						'statsUrl' => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/stats' ) ),
 						'nonce'    => wp_create_nonce( 'wp_rest' ),
 						'siteName' => get_bloginfo( 'name' ),
-						'isPro'    => metriccraft()->is_pro(),
+						'isPro'    => kmbk_metric_engine()->is_pro(),
 					)
 				) . ';',
 				'before'
@@ -101,32 +101,32 @@ class AdminMenu {
 	}
 
 	/**
-	 * Shared branded header bar for all MetricCraft admin screens.
+	 * Shared branded header bar for all KMBK Metric Engine admin screens.
 	 */
 	public static function render_header( string $title, string $subtitle = '' ): void {
-		$is_pro = metriccraft()->is_pro();
+		$is_pro = kmbk_metric_engine()->is_pro();
 		?>
-		<div class="mcft-header">
-			<div class="mcft-header-brand">
-				<span class="mcft-logo-dot" aria-hidden="true"></span>
+		<div class="kmbkmt-header">
+			<div class="kmbkmt-header-brand">
+				<span class="kmbkmt-logo-dot" aria-hidden="true"></span>
 				<div>
 					<h1>
 						<?php echo esc_html( $title ); ?>
 						<?php if ( $is_pro ) : ?>
-							<span class="mcft-pill mcft-pill--pro"><?php esc_html_e( 'PRO', 'metriccraft' ); ?></span>
+							<span class="kmbkmt-pill kmbkmt-pill--pro"><?php esc_html_e( 'PRO', 'kmbk-metric-engine' ); ?></span>
 						<?php else : ?>
-							<span class="mcft-pill mcft-pill--free"><?php esc_html_e( 'CORE', 'metriccraft' ); ?></span>
+							<span class="kmbkmt-pill kmbkmt-pill--free"><?php esc_html_e( 'CORE', 'kmbk-metric-engine' ); ?></span>
 						<?php endif; ?>
 					</h1>
 					<?php if ( '' !== $subtitle ) : ?>
-						<p class="mcft-subtitle"><?php echo esc_html( $subtitle ); ?></p>
+						<p class="kmbkmt-subtitle"><?php echo esc_html( $subtitle ); ?></p>
 					<?php endif; ?>
 				</div>
 			</div>
-			<div class="mcft-header-actions">
-				<?php do_action( 'metriccraft_header_actions' ); ?>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=metriccraft-settings' ) ); ?>" class="button">
-					<?php esc_html_e( 'Settings', 'metriccraft' ); ?>
+			<div class="kmbkmt-header-actions">
+				<?php do_action( 'kmbk_metric_engine_header_actions' ); ?>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-metric-engine-settings' ) ); ?>" class="button">
+					<?php esc_html_e( 'Settings', 'kmbk-metric-engine' ); ?>
 				</a>
 			</div>
 		</div>

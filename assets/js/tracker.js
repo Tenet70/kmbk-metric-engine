@@ -1,12 +1,12 @@
 /**
- * MetricCraft Cookieless Analytics Tracker (< 3 KB, zero dependencies).
+ * KMBK Metric Engine Cookieless Analytics Tracker (< 3 KB, zero dependencies).
  * Measures pageviews, active visible engagement time, max scroll depth,
  * UTM campaigns, outbound clicks, file downloads, 404s, and site searches.
  */
 (function () {
 	'use strict';
 
-	var cfg = window.metriccraftConfig;
+	var cfg = window.kmbkMetricEngineConfig;
 	if (!cfg || !cfg.endpoint) {
 		return;
 	}
@@ -203,8 +203,8 @@
 		}, { capture: true, passive: true });
 	}
 
-	// 5. Public developer API: window.metriccraft.track('signup_click', { label: 'Hero CTA', value: 49 })
-	window.metriccraft = {
+	// 5. Public developer API: window.kmbkMetricEngine.track('signup_click', { label: 'Hero CTA', value: 49 })
+	window.kmbkMetricEngine = {
 		track: function (eventName, opts) {
 			if (!eventName) return;
 			opts = opts || {};

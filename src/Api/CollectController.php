@@ -2,19 +2,19 @@
 /**
  * Public Cookieless Beacon Collection REST Endpoint.
  *
- * Route: POST /wp-json/metriccraft/v1/collect
+ * Route: POST /wp-json/kmbk-metric-engine/v1/collect
  *
- * @package MetricCraft\Api
+ * @package KMBKMetricEngine\Api
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Api;
+namespace KMBKMetricEngine\Api;
 
-use MetricCraft\Database\AnalyticsRepository;
-use MetricCraft\Database\EventRepository;
-use MetricCraft\Tracking\PrivacyEngine;
-use MetricCraft\Tracking\UserAgentParser;
+use KMBKMetricEngine\Database\AnalyticsRepository;
+use KMBKMetricEngine\Database\EventRepository;
+use KMBKMetricEngine\Tracking\PrivacyEngine;
+use KMBKMetricEngine\Tracking\UserAgentParser;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -42,7 +42,7 @@ class CollectController {
 
 	public function register_routes(): void {
 		register_rest_route(
-			'metriccraft/v1',
+			'kmbk-metric-engine/v1',
 			'/collect',
 			array(
 				'methods'             => 'POST',
@@ -58,7 +58,7 @@ class CollectController {
 	 * @return \WP_REST_Response
 	 */
 	public function handle_collect( \WP_REST_Request $request ): \WP_REST_Response {
-		$settings = metriccraft()->get_settings();
+		$settings = kmbk_metric_engine()->get_settings();
 		if ( empty( $settings['tracking_enabled'] ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'disabled' ), 202 );
 		}
@@ -77,7 +77,7 @@ class CollectController {
 		$session_hash = $this->privacy->generate_session_hash( $visitor_hash );
 
 		// Lightweight burst rate limit per visitor hash (max 120 beacons/min).
-		$rl_key   = 'mcft_rl_' . $visitor_hash;
+		$rl_key   = 'kmbkmt_rl_' . $visitor_hash;
 		$rl_count = (int) get_transient( $rl_key );
 		if ( $rl_count >= 120 ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'rate_limited' ), 429 );
@@ -114,7 +114,7 @@ class CollectController {
 			);
 
 			$event_id = $this->events->record( $event_data );
-			do_action( 'metriccraft_event_recorded', $event_id, $event_data );
+			do_action( 'kmbk_metric_engine_event_recorded', $event_id, $event_data );
 
 			return new \WP_REST_Response(
 				array(
@@ -158,10 +158,10 @@ class CollectController {
 			'is_404'          => ! empty( $body['is_404'] ),
 		);
 
-		$pv_data = (array) apply_filters( 'metriccraft_collect_payload', $pv_data, $body );
+		$pv_data = (array) apply_filters( 'kmbk_metric_engine_collect_payload', $pv_data, $body );
 		$hit_id  = $this->analytics->record_pageview( $pv_data );
 
-		do_action( 'metriccraft_pageview_recorded', $hit_id, $pv_data );
+		do_action( 'kmbk_metric_engine_pageview_recorded', $hit_id, $pv_data );
 
 		return new \WP_REST_Response(
 			array(

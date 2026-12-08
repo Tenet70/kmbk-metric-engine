@@ -2,15 +2,15 @@
 /**
  * Compact 7-day analytics widget for the main WordPress Admin Dashboard.
  *
- * @package MetricCraft\Admin
+ * @package KMBKMetricEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Admin;
+namespace KMBKMetricEngine\Admin;
 
-use MetricCraft\Api\StatsController;
-use MetricCraft\Database\AnalyticsRepository;
+use KMBKMetricEngine\Api\StatsController;
+use KMBKMetricEngine\Database\AnalyticsRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -33,8 +33,8 @@ class DashboardWidget {
 			return;
 		}
 		wp_add_dashboard_widget(
-			'metriccraft_overview_widget',
-			__( 'MetricCraft — Last 7 Days', 'metriccraft' ),
+			'kmbk_metric_engine_overview_widget',
+			__( 'KMBK Metric Engine — Last 7 Days', 'kmbk-metric-engine' ),
 			array( $this, 'render' )
 		);
 	}
@@ -46,15 +46,15 @@ class DashboardWidget {
 		?>
 		<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">
 			<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">
-				<div style="font-size:11px;color:#64748b;text-transform:uppercase;"><?php esc_html_e( 'Visitors', 'metriccraft' ); ?></div>
+				<div style="font-size:11px;color:#64748b;text-transform:uppercase;"><?php esc_html_e( 'Visitors', 'kmbk-metric-engine' ); ?></div>
 				<div style="font-size:20px;font-weight:700;color:#0f172a;"><?php echo esc_html( number_format_i18n( (int) $summary['visitors'] ) ); ?></div>
 			</div>
 			<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">
-				<div style="font-size:11px;color:#64748b;text-transform:uppercase;"><?php esc_html_e( 'Pageviews', 'metriccraft' ); ?></div>
+				<div style="font-size:11px;color:#64748b;text-transform:uppercase;"><?php esc_html_e( 'Pageviews', 'kmbk-metric-engine' ); ?></div>
 				<div style="font-size:20px;font-weight:700;color:#0f172a;"><?php echo esc_html( number_format_i18n( (int) $summary['pageviews'] ) ); ?></div>
 			</div>
 			<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">
-				<div style="font-size:11px;color:#64748b;text-transform:uppercase;"><?php esc_html_e( 'Avg. Time', 'metriccraft' ); ?></div>
+				<div style="font-size:11px;color:#64748b;text-transform:uppercase;"><?php esc_html_e( 'Avg. Time', 'kmbk-metric-engine' ); ?></div>
 				<div style="font-size:20px;font-weight:700;color:#0f172a;"><?php echo esc_html( (int) round( (float) $summary['avg_engagement'] ) . 's' ); ?></div>
 			</div>
 		</div>
@@ -63,8 +63,8 @@ class DashboardWidget {
 			<table class="widefat striped" style="margin-bottom:12px;">
 				<thead>
 					<tr>
-						<th><?php esc_html_e( 'Top Page', 'metriccraft' ); ?></th>
-						<th style="text-align:right;"><?php esc_html_e( 'Views', 'metriccraft' ); ?></th>
+						<th><?php esc_html_e( 'Top Page', 'kmbk-metric-engine' ); ?></th>
+						<th style="text-align:right;"><?php esc_html_e( 'Views', 'kmbk-metric-engine' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -77,12 +77,12 @@ class DashboardWidget {
 				</tbody>
 			</table>
 		<?php else : ?>
-			<p class="description"><?php esc_html_e( 'No pageviews recorded in the last 7 days yet.', 'metriccraft' ); ?></p>
+			<p class="description"><?php esc_html_e( 'No pageviews recorded in the last 7 days yet.', 'kmbk-metric-engine' ); ?></p>
 		<?php endif; ?>
 
 		<p style="margin:0;">
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=metriccraft' ) ); ?>" class="button button-primary button-small">
-				<?php esc_html_e( 'Open Full Analytics →', 'metriccraft' ); ?>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-metric-engine' ) ); ?>" class="button button-primary button-small">
+				<?php esc_html_e( 'Open Full Analytics →', 'kmbk-metric-engine' ); ?>
 			</a>
 		</p>
 		<?php

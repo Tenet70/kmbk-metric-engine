@@ -1,16 +1,16 @@
 <?php
 /**
- * Interactive MetricCraft Analytics Dashboard Page.
+ * Interactive KMBK Metric Engine Analytics Dashboard Page.
  *
- * @package MetricCraft\Admin
+ * @package KMBKMetricEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Admin;
+namespace KMBKMetricEngine\Admin;
 
-use MetricCraft\Database\AnalyticsRepository;
-use MetricCraft\Database\EventRepository;
+use KMBKMetricEngine\Database\AnalyticsRepository;
+use KMBKMetricEngine\Database\EventRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -28,18 +28,18 @@ class DashboardPage {
 
 	public function render(): void {
 		$tabs = array(
-			'overview'    => __( 'Overview', 'metriccraft' ),
-			'content'     => __( 'Content & Authors', 'metriccraft' ),
-			'acquisition' => __( 'Acquisition & UTM', 'metriccraft' ),
-			'events'      => __( 'Events & Behavior', 'metriccraft' ),
+			'overview'    => __( 'Overview', 'kmbk-metric-engine' ),
+			'content'     => __( 'Content & Authors', 'kmbk-metric-engine' ),
+			'acquisition' => __( 'Acquisition & UTM', 'kmbk-metric-engine' ),
+			'events'      => __( 'Events & Behavior', 'kmbk-metric-engine' ),
 		);
 
 		/**
-		 * Allow MetricCraft Pro to inject additional analytics tabs (Real-Time, Goals & Funnels, Web Vitals, Revenue, Reports).
+		 * Allow KMBK Metric Engine Pro to inject additional analytics tabs (Real-Time, Goals & Funnels, Web Vitals, Revenue, Reports).
 		 *
 		 * @param array<string, string> $tabs Tab slug => label.
 		 */
-		$tabs = (array) apply_filters( 'metriccraft_admin_tabs', $tabs );
+		$tabs = (array) apply_filters( 'kmbk_metric_engine_admin_tabs', $tabs );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view tab switcher.
 		$active_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'overview';
@@ -49,21 +49,21 @@ class DashboardPage {
 
 		$core_tabs = array( 'overview', 'content', 'acquisition', 'events' );
 		?>
-		<div class="wrap mcft-wrap">
+		<div class="wrap kmbkmt-wrap">
 			<?php
 			AdminMenu::render_header(
-				__( 'MetricCraft Analytics', 'metriccraft' ),
-				__( 'Cookieless, privacy-first site intelligence — zero external tracking scripts.', 'metriccraft' )
+				__( 'KMBK Metric Engine Analytics', 'kmbk-metric-engine' ),
+				__( 'Cookieless, privacy-first site intelligence — zero external tracking scripts.', 'kmbk-metric-engine' )
 			);
 			?>
 
-			<nav class="mcft-tabs" aria-label="<?php esc_attr_e( 'Analytics Views', 'metriccraft' ); ?>">
+			<nav class="kmbkmt-tabs" aria-label="<?php esc_attr_e( 'Analytics Views', 'kmbk-metric-engine' ); ?>">
 				<?php foreach ( $tabs as $slug => $label ) : ?>
-					<a href="<?php echo esc_url( admin_url( 'admin.php?page=metriccraft&tab=' . $slug ) ); ?>"
-					   class="mcft-tab <?php echo $active_tab === $slug ? 'is-active' : ''; ?>"
-					   data-mcft-tab="<?php echo esc_attr( $slug ); ?>">
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-metric-engine&tab=' . $slug ) ); ?>"
+					   class="kmbkmt-tab <?php echo $active_tab === $slug ? 'is-active' : ''; ?>"
+					   data-kmbkmt-tab="<?php echo esc_attr( $slug ); ?>">
 						<?php if ( 'realtime' === $slug ) : ?>
-							<span class="mcft-live-dot" aria-hidden="true"></span>
+							<span class="kmbkmt-live-dot" aria-hidden="true"></span>
 						<?php endif; ?>
 						<?php echo esc_html( $label ); ?>
 					</a>
@@ -71,122 +71,122 @@ class DashboardPage {
 			</nav>
 
 			<?php if ( in_array( $active_tab, $core_tabs, true ) ) : ?>
-				<div id="mcft-app" data-active-tab="<?php echo esc_attr( $active_tab ); ?>">
-					<div class="mcft-toolbar">
-						<div class="mcft-toolbar-left">
-							<div class="mcft-range-group" role="group" aria-label="<?php esc_attr_e( 'Date Range', 'metriccraft' ); ?>">
-								<button type="button" class="mcft-range-btn" data-range="today"><?php esc_html_e( 'Today', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-range-btn" data-range="yesterday"><?php esc_html_e( 'Yesterday', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-range-btn" data-range="7d"><?php esc_html_e( '7D', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-range-btn is-active" data-range="30d"><?php esc_html_e( '30D', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-range-btn" data-range="90d"><?php esc_html_e( '90D', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-range-btn" data-range="365d"><?php esc_html_e( '12M', 'metriccraft' ); ?></button>
+				<div id="kmbkmt-app" data-active-tab="<?php echo esc_attr( $active_tab ); ?>">
+					<div class="kmbkmt-toolbar">
+						<div class="kmbkmt-toolbar-left">
+							<div class="kmbkmt-range-group" role="group" aria-label="<?php esc_attr_e( 'Date Range', 'kmbk-metric-engine' ); ?>">
+								<button type="button" class="kmbkmt-range-btn" data-range="today"><?php esc_html_e( 'Today', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-range-btn" data-range="yesterday"><?php esc_html_e( 'Yesterday', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-range-btn" data-range="7d"><?php esc_html_e( '7D', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-range-btn is-active" data-range="30d"><?php esc_html_e( '30D', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-range-btn" data-range="90d"><?php esc_html_e( '90D', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-range-btn" data-range="365d"><?php esc_html_e( '12M', 'kmbk-metric-engine' ); ?></button>
 							</div>
-							<div class="mcft-custom-dates">
-								<input type="date" id="mcft-start-date" aria-label="<?php esc_attr_e( 'Start date', 'metriccraft' ); ?>" />
+							<div class="kmbkmt-custom-dates">
+								<input type="date" id="kmbkmt-start-date" aria-label="<?php esc_attr_e( 'Start date', 'kmbk-metric-engine' ); ?>" />
 								<span>–</span>
-								<input type="date" id="mcft-end-date" aria-label="<?php esc_attr_e( 'End date', 'metriccraft' ); ?>" />
-								<button type="button" id="mcft-apply-dates" class="button button-small"><?php esc_html_e( 'Apply', 'metriccraft' ); ?></button>
+								<input type="date" id="kmbkmt-end-date" aria-label="<?php esc_attr_e( 'End date', 'kmbk-metric-engine' ); ?>" />
+								<button type="button" id="kmbkmt-apply-dates" class="button button-small"><?php esc_html_e( 'Apply', 'kmbk-metric-engine' ); ?></button>
 							</div>
 						</div>
-						<div class="mcft-toolbar-right">
-							<label class="mcft-compare-toggle">
-								<input type="checkbox" id="mcft-compare-prev" checked />
-								<?php esc_html_e( 'Compare previous period', 'metriccraft' ); ?>
+						<div class="kmbkmt-toolbar-right">
+							<label class="kmbkmt-compare-toggle">
+								<input type="checkbox" id="kmbkmt-compare-prev" checked />
+								<?php esc_html_e( 'Compare previous period', 'kmbk-metric-engine' ); ?>
 							</label>
-							<?php do_action( 'metriccraft_dashboard_toolbar_actions' ); ?>
+							<?php do_action( 'kmbk_metric_engine_dashboard_toolbar_actions' ); ?>
 						</div>
 					</div>
 
-					<div id="mcft-active-filters" class="mcft-filter-bar" hidden></div>
+					<div id="kmbkmt-active-filters" class="kmbkmt-filter-bar" hidden></div>
 
 					<!-- KPI Strip -->
-					<div class="mcft-kpi-grid" id="mcft-kpi-grid">
-						<div class="mcft-kpi-card" data-metric="visitors">
-							<span class="mcft-kpi-label"><?php esc_html_e( 'Unique Visitors', 'metriccraft' ); ?></span>
-							<div class="mcft-kpi-row">
-								<strong class="mcft-kpi-val" data-kpi="visitors">—</strong>
-								<span class="mcft-delta" data-delta="visitors"></span>
+					<div class="kmbkmt-kpi-grid" id="kmbkmt-kpi-grid">
+						<div class="kmbkmt-kpi-card" data-metric="visitors">
+							<span class="kmbkmt-kpi-label"><?php esc_html_e( 'Unique Visitors', 'kmbk-metric-engine' ); ?></span>
+							<div class="kmbkmt-kpi-row">
+								<strong class="kmbkmt-kpi-val" data-kpi="visitors">—</strong>
+								<span class="kmbkmt-delta" data-delta="visitors"></span>
 							</div>
 						</div>
-						<div class="mcft-kpi-card" data-metric="pageviews">
-							<span class="mcft-kpi-label"><?php esc_html_e( 'Pageviews', 'metriccraft' ); ?></span>
-							<div class="mcft-kpi-row">
-								<strong class="mcft-kpi-val" data-kpi="pageviews">—</strong>
-								<span class="mcft-delta" data-delta="pageviews"></span>
+						<div class="kmbkmt-kpi-card" data-metric="pageviews">
+							<span class="kmbkmt-kpi-label"><?php esc_html_e( 'Pageviews', 'kmbk-metric-engine' ); ?></span>
+							<div class="kmbkmt-kpi-row">
+								<strong class="kmbkmt-kpi-val" data-kpi="pageviews">—</strong>
+								<span class="kmbkmt-delta" data-delta="pageviews"></span>
 							</div>
 						</div>
-						<div class="mcft-kpi-card" data-metric="views_per_session">
-							<span class="mcft-kpi-label"><?php esc_html_e( 'Views / Session', 'metriccraft' ); ?></span>
-							<div class="mcft-kpi-row">
-								<strong class="mcft-kpi-val" data-kpi="views_per_session">—</strong>
-								<span class="mcft-delta" data-delta="views_per_session"></span>
+						<div class="kmbkmt-kpi-card" data-metric="views_per_session">
+							<span class="kmbkmt-kpi-label"><?php esc_html_e( 'Views / Session', 'kmbk-metric-engine' ); ?></span>
+							<div class="kmbkmt-kpi-row">
+								<strong class="kmbkmt-kpi-val" data-kpi="views_per_session">—</strong>
+								<span class="kmbkmt-delta" data-delta="views_per_session"></span>
 							</div>
 						</div>
-						<div class="mcft-kpi-card" data-metric="bounce_rate">
-							<span class="mcft-kpi-label"><?php esc_html_e( 'Bounce Rate', 'metriccraft' ); ?></span>
-							<div class="mcft-kpi-row">
-								<strong class="mcft-kpi-val" data-kpi="bounce_rate">—</strong>
-								<span class="mcft-delta" data-delta="bounce_rate" data-invert="1"></span>
+						<div class="kmbkmt-kpi-card" data-metric="bounce_rate">
+							<span class="kmbkmt-kpi-label"><?php esc_html_e( 'Bounce Rate', 'kmbk-metric-engine' ); ?></span>
+							<div class="kmbkmt-kpi-row">
+								<strong class="kmbkmt-kpi-val" data-kpi="bounce_rate">—</strong>
+								<span class="kmbkmt-delta" data-delta="bounce_rate" data-invert="1"></span>
 							</div>
 						</div>
-						<div class="mcft-kpi-card" data-metric="avg_engagement">
-							<span class="mcft-kpi-label"><?php esc_html_e( 'Avg. Active Time', 'metriccraft' ); ?></span>
-							<div class="mcft-kpi-row">
-								<strong class="mcft-kpi-val" data-kpi="avg_engagement">—</strong>
-								<span class="mcft-delta" data-delta="avg_engagement"></span>
+						<div class="kmbkmt-kpi-card" data-metric="avg_engagement">
+							<span class="kmbkmt-kpi-label"><?php esc_html_e( 'Avg. Active Time', 'kmbk-metric-engine' ); ?></span>
+							<div class="kmbkmt-kpi-row">
+								<strong class="kmbkmt-kpi-val" data-kpi="avg_engagement">—</strong>
+								<span class="kmbkmt-delta" data-delta="avg_engagement"></span>
 							</div>
 						</div>
-						<div class="mcft-kpi-card" data-metric="avg_scroll">
-							<span class="mcft-kpi-label"><?php esc_html_e( 'Avg. Scroll Depth', 'metriccraft' ); ?></span>
-							<div class="mcft-kpi-row">
-								<strong class="mcft-kpi-val" data-kpi="avg_scroll">—</strong>
-								<span class="mcft-delta" data-delta="avg_scroll"></span>
+						<div class="kmbkmt-kpi-card" data-metric="avg_scroll">
+							<span class="kmbkmt-kpi-label"><?php esc_html_e( 'Avg. Scroll Depth', 'kmbk-metric-engine' ); ?></span>
+							<div class="kmbkmt-kpi-row">
+								<strong class="kmbkmt-kpi-val" data-kpi="avg_scroll">—</strong>
+								<span class="kmbkmt-delta" data-delta="avg_scroll"></span>
 							</div>
 						</div>
 					</div>
 
 					<!-- Main Time-Series Chart -->
-					<div class="mcft-card mcft-chart-card">
-						<div class="mcft-card-head">
+					<div class="kmbkmt-card kmbkmt-chart-card">
+						<div class="kmbkmt-card-head">
 							<div>
-								<h2 id="mcft-chart-title"><?php esc_html_e( 'Traffic Trend', 'metriccraft' ); ?></h2>
-								<span class="mcft-muted" id="mcft-range-label"><?php esc_html_e( 'Loading...', 'metriccraft' ); ?></span>
+								<h2 id="kmbkmt-chart-title"><?php esc_html_e( 'Traffic Trend', 'kmbk-metric-engine' ); ?></h2>
+								<span class="kmbkmt-muted" id="kmbkmt-range-label"><?php esc_html_e( 'Loading...', 'kmbk-metric-engine' ); ?></span>
 							</div>
-							<div class="mcft-metric-switcher">
-								<button type="button" class="mcft-chip is-active" data-chart-metric="visitors"><?php esc_html_e( 'Visitors', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-chip" data-chart-metric="pageviews"><?php esc_html_e( 'Pageviews', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-chip" data-chart-metric="sessions"><?php esc_html_e( 'Sessions', 'metriccraft' ); ?></button>
-								<button type="button" class="mcft-chip" data-chart-metric="avg_engagement"><?php esc_html_e( 'Active Time (s)', 'metriccraft' ); ?></button>
+							<div class="kmbkmt-metric-switcher">
+								<button type="button" class="kmbkmt-chip is-active" data-chart-metric="visitors"><?php esc_html_e( 'Visitors', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-chip" data-chart-metric="pageviews"><?php esc_html_e( 'Pageviews', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-chip" data-chart-metric="sessions"><?php esc_html_e( 'Sessions', 'kmbk-metric-engine' ); ?></button>
+								<button type="button" class="kmbkmt-chip" data-chart-metric="avg_engagement"><?php esc_html_e( 'Active Time (s)', 'kmbk-metric-engine' ); ?></button>
 							</div>
 						</div>
-						<div class="mcft-chart-stage" id="mcft-main-chart">
-							<div class="mcft-loading"><?php esc_html_e( 'Loading analytics data...', 'metriccraft' ); ?></div>
+						<div class="kmbkmt-chart-stage" id="kmbkmt-main-chart">
+							<div class="kmbkmt-loading"><?php esc_html_e( 'Loading analytics data...', 'kmbk-metric-engine' ); ?></div>
 						</div>
 					</div>
 
 					<!-- Tab-specific Panels -->
-					<div id="mcft-tab-panels"></div>
+					<div id="kmbkmt-tab-panels"></div>
 
-					<?php if ( ! metriccraft()->is_pro() && ! defined( 'METRICCRAFT_PRO_VERSION' ) ) : ?>
-						<div class="mcft-card mcft-pro-banner">
+					<?php if ( ! kmbk_metric_engine()->is_pro() && ! defined( 'KMBK_METRIC_ENGINE_PRO_VERSION' ) ) : ?>
+						<div class="kmbkmt-card kmbkmt-pro-banner">
 							<div>
-								<h3><?php esc_html_e( 'Supercharge with MetricCraft Pro', 'metriccraft' ); ?></h3>
-								<p><?php esc_html_e( 'Add the optional MetricCraft Pro extension for Real-Time Live Visitors & Active Pages Stream, Conversion Goals & Multi-Step Funnels, Real-User Core Web Vitals (LCP / INP / CLS), WooCommerce & MemberCraft Revenue Attribution, Scheduled Email Digests, CSV Exports, and Shareable Client Dashboard Links.', 'metriccraft' ); ?></p>
+								<h3><?php esc_html_e( 'Supercharge with KMBK Metric Engine Pro', 'kmbk-metric-engine' ); ?></h3>
+								<p><?php esc_html_e( 'Add the optional KMBK Metric Engine Pro extension for Real-Time Live Visitors & Active Pages Stream, Conversion Goals & Multi-Step Funnels, Real-User Core Web Vitals (LCP / INP / CLS), WooCommerce & KMBK Member Engine Revenue Attribution, Scheduled Email Digests, CSV Exports, and Shareable Client Dashboard Links.', 'kmbk-metric-engine' ); ?></p>
 							</div>
 						</div>
 					<?php endif; ?>
 				</div>
 			<?php else : ?>
-				<div class="mcft-pro-tab-wrap">
+				<div class="kmbkmt-pro-tab-wrap">
 					<?php
 					/**
-					 * Render custom analytics tab registered by MetricCraft Pro or third-party add-ons.
+					 * Render custom analytics tab registered by KMBK Metric Engine Pro or third-party add-ons.
 					 *
 					 * @param AnalyticsRepository $analytics Analytics repository instance.
 					 * @param EventRepository     $events    Event repository instance.
 					 */
-					do_action( 'metriccraft_render_tab_' . $active_tab, $this->analytics, $this->events );
+					do_action( 'kmbk_metric_engine_render_tab_' . $active_tab, $this->analytics, $this->events );
 					?>
 				</div>
 			<?php endif; ?>

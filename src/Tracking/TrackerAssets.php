@@ -2,12 +2,12 @@
 /**
  * Enqueues the ultra-lightweight cookieless frontend tracking script.
  *
- * @package MetricCraft\Tracking
+ * @package KMBKMetricEngine\Tracking
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Tracking;
+namespace KMBKMetricEngine\Tracking;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -30,17 +30,17 @@ class TrackerAssets {
 			return;
 		}
 
-		$settings  = metriccraft()->get_settings();
+		$settings  = kmbk_metric_engine()->get_settings();
 		$post_id   = is_singular() ? get_queried_object_id() : 0;
 		$post_type = $post_id > 0 ? (string) get_post_type( $post_id ) : '';
 		$is_404    = is_404();
 		$search_q  = is_search() ? get_search_query( false ) : '';
 
 		wp_enqueue_script(
-			'metriccraft-tracker',
-			METRICCRAFT_URL . 'assets/js/tracker.js',
+			'kmbk-metric-engine-tracker',
+			KMBK_METRIC_ENGINE_URL . 'assets/js/tracker.js',
 			array(),
-			METRICCRAFT_VERSION,
+			KMBK_METRIC_ENGINE_VERSION,
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -48,7 +48,7 @@ class TrackerAssets {
 		);
 
 		$config = array(
-			'endpoint'         => esc_url_raw( rest_url( 'metriccraft/v1/collect' ) ),
+			'endpoint'         => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/collect' ) ),
 			'siteHost'         => strtolower( (string) preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ),
 			'postId'           => (int) $post_id,
 			'postType'         => sanitize_key( $post_type ),
@@ -59,11 +59,11 @@ class TrackerAssets {
 			'trackEngagement'  => ! empty( $settings['track_scroll_engagement'] ),
 		);
 
-		$config = (array) apply_filters( 'metriccraft_tracker_config', $config );
+		$config = (array) apply_filters( 'kmbk_metric_engine_tracker_config', $config );
 
 		wp_add_inline_script(
-			'metriccraft-tracker',
-			'window.metriccraftConfig = ' . wp_json_encode( $config ) . ';',
+			'kmbk-metric-engine-tracker',
+			'window.kmbkMetricEngineConfig = ' . wp_json_encode( $config ) . ';',
 			'before'
 		);
 	}

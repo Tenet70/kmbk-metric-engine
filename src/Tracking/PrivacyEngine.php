@@ -1,15 +1,15 @@
 <?php
 /**
- * Cookieless Privacy Engine & Traffic Classifier for MetricCraft.
+ * Cookieless Privacy Engine & Traffic Classifier for KMBK Metric Engine.
  *
  * Generates daily-rotating salted hashes without cookies or stored IP addresses.
  *
- * @package MetricCraft\Tracking
+ * @package KMBKMetricEngine\Tracking
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Tracking;
+namespace KMBKMetricEngine\Tracking;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -22,7 +22,7 @@ class PrivacyEngine {
 	 */
 	public function get_daily_salt(): string {
 		$today = gmdate( 'Y-m-d' );
-		$data  = get_option( 'metriccraft_daily_salt', array() );
+		$data  = get_option( 'kmbk_metric_engine_daily_salt', array() );
 
 		if ( is_array( $data ) && ( $data['date'] ?? '' ) === $today && ! empty( $data['salt'] ) ) {
 			return (string) $data['salt'];
@@ -30,7 +30,7 @@ class PrivacyEngine {
 
 		$salt = wp_generate_password( 64, true, true );
 		update_option(
-			'metriccraft_daily_salt',
+			'kmbk_metric_engine_daily_salt',
 			array(
 				'date' => $today,
 				'salt' => $salt,
@@ -150,7 +150,7 @@ class PrivacyEngine {
 	 * Check whether the current WordPress frontend page should enqueue the tracker.
 	 */
 	public function should_track_current_request(): bool {
-		$settings = metriccraft()->get_settings();
+		$settings = kmbk_metric_engine()->get_settings();
 		if ( empty( $settings['tracking_enabled'] ) ) {
 			return false;
 		}
@@ -188,7 +188,7 @@ class PrivacyEngine {
 			}
 		}
 
-		return (bool) apply_filters( 'metriccraft_should_track', true );
+		return (bool) apply_filters( 'kmbk_metric_engine_should_track', true );
 	}
 
 	/**

@@ -2,14 +2,14 @@
 /**
  * Batched 30-day Views column for WordPress Posts & Pages list tables.
  *
- * @package MetricCraft\Admin
+ * @package KMBKMetricEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Admin;
+namespace KMBKMetricEngine\Admin;
 
-use MetricCraft\Database\AnalyticsRepository;
+use KMBKMetricEngine\Database\AnalyticsRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -38,12 +38,12 @@ class PostsColumn {
 	 * @return array<string, string>
 	 */
 	public function add_column( array $columns ): array {
-		$columns['metriccraft_views'] = __( 'Views (30d)', 'metriccraft' );
+		$columns['kmbk_metric_engine_views'] = __( 'Views (30d)', 'kmbk-metric-engine' );
 		return $columns;
 	}
 
 	public function render_column( string $column, int $post_id ): void {
-		if ( 'metriccraft_views' !== $column ) {
+		if ( 'kmbk_metric_engine_views' !== $column ) {
 			return;
 		}
 

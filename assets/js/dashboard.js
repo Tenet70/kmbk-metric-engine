@@ -1,11 +1,11 @@
 /**
- * MetricCraft Interactive Analytics Dashboard (Zero external chart dependencies).
+ * KMBK Metric Engine Interactive Analytics Dashboard (Zero external chart dependencies).
  */
 (function () {
 	'use strict';
 
-	var app = document.getElementById('mcft-app');
-	var cfg = window.metriccraftAdmin;
+	var app = document.getElementById('kmbkmt-app');
+	var cfg = window.kmbkMetricEngineAdmin;
 	if (!app || !cfg || !cfg.statsUrl) {
 		return;
 	}
@@ -58,9 +58,9 @@
 	}
 
 	function fetchStats() {
-		var chartEl = document.getElementById('mcft-main-chart');
+		var chartEl = document.getElementById('kmbkmt-main-chart');
 		if (chartEl && !state.data) {
-			chartEl.innerHTML = '<div class="mcft-loading">Loading analytics data...</div>';
+			chartEl.innerHTML = '<div class="kmbkmt-loading">Loading analytics data...</div>';
 		}
 
 		fetch(buildQueryUrl(), {
@@ -77,7 +77,7 @@
 			})
 			.catch(function (err) {
 				if (chartEl) {
-					chartEl.innerHTML = '<div class="mcft-loading">Could not load analytics data (' + esc(err.message) + ').</div>';
+					chartEl.innerHTML = '<div class="kmbkmt-loading">Could not load analytics data (' + esc(err.message) + ').</div>';
 				}
 			});
 	}
@@ -88,16 +88,16 @@
 		renderKpis();
 		renderChart();
 		renderTabPanels();
-		var labelEl = document.getElementById('mcft-range-label');
+		var labelEl = document.getElementById('kmbkmt-range-label');
 		if (labelEl && state.data.range) {
 			labelEl.textContent = state.data.range.label || '';
 		}
 		// Notify Pro extensions (e.g., CSV export button) of active state.
-		window.dispatchEvent(new CustomEvent('metriccraft:statsLoaded', { detail: { state: state, data: state.data } }));
+		window.dispatchEvent(new CustomEvent('kmbk-metric-engine:statsLoaded', { detail: { state: state, data: state.data } }));
 	}
 
 	function renderFilters() {
-		var bar = document.getElementById('mcft-active-filters');
+		var bar = document.getElementById('kmbkmt-active-filters');
 		if (!bar) return;
 		var keys = Object.keys(state.filters).filter(function (k) { return !!state.filters[k]; });
 		if (!keys.length) {
@@ -106,14 +106,14 @@
 			return;
 		}
 		bar.hidden = false;
-		var html = '<span class="mcft-filter-label">Active filters:</span>';
+		var html = '<span class="kmbkmt-filter-label">Active filters:</span>';
 		keys.forEach(function (k) {
-			html += '<span class="mcft-filter-chip">' +
+			html += '<span class="kmbkmt-filter-chip">' +
 				'<strong>' + esc(k) + ':</strong> ' + esc(state.filters[k]) +
 				' <button type="button" data-clear-filter="' + esc(k) + '" aria-label="Remove filter">&times;</button>' +
 				'</span>';
 		});
-		html += '<button type="button" class="button-link mcft-clear-all" id="mcft-clear-all-filters">Clear all</button>';
+		html += '<button type="button" class="button-link kmbkmt-clear-all" id="kmbkmt-clear-all-filters">Clear all</button>';
 		bar.innerHTML = html;
 	}
 
@@ -135,7 +135,7 @@
 		if (valEl) valEl.textContent = formatted;
 		if (deltaEl) {
 			var num = Number(delta || 0);
-			var cls = 'mcft-delta';
+			var cls = 'kmbkmt-delta';
 			if (num > 0) cls += invertGood ? ' is-bad' : ' is-good';
 			else if (num < 0) cls += invertGood ? ' is-good' : ' is-bad';
 			else cls += ' is-flat';
@@ -145,13 +145,13 @@
 	}
 
 	function renderChart() {
-		var wrap = document.getElementById('mcft-main-chart');
+		var wrap = document.getElementById('kmbkmt-main-chart');
 		if (!wrap || !state.data) return;
 
 		var series = state.data.timeseries || [];
 		var prevSeries = state.data.prev_series || [];
 		if (!series.length) {
-			wrap.innerHTML = '<div class="mcft-loading">No data recorded in this date range yet. Visit your site while logged out to record a pageview.</div>';
+			wrap.innerHTML = '<div class="kmbkmt-loading">No data recorded in this date range yet. Visit your site while logged out to record a pageview.</div>';
 			return;
 		}
 
@@ -219,13 +219,13 @@
 		for (var j = 0; j < count; j++) {
 			var cx = xFor(j);
 			var cy = yFor(values[j]);
-			hoverRects += '<circle class="mcft-pt" data-idx="' + j + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.5" fill="#4f46e5" opacity="' + (count <= 31 ? '0.85' : '0') + '" />';
-			hoverRects += '<rect class="mcft-hit" data-idx="' + j + '" x="' + Math.max(padL, cx - sliceW / 2).toFixed(1) + '" y="' + padT + '" width="' + sliceW.toFixed(1) + '" height="' + plotH + '" fill="transparent" />';
+			hoverRects += '<circle class="kmbkmt-pt" data-idx="' + j + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.5" fill="#4f46e5" opacity="' + (count <= 31 ? '0.85' : '0') + '" />';
+			hoverRects += '<rect class="kmbkmt-hit" data-idx="' + j + '" x="' + Math.max(padL, cx - sliceW / 2).toFixed(1) + '" y="' + padT + '" width="' + sliceW.toFixed(1) + '" height="' + plotH + '" fill="transparent" />';
 		}
 
 		wrap.innerHTML =
-			'<div class="mcft-svg-wrap">' +
-			'<svg viewBox="0 0 ' + W + ' ' + H + '" class="mcft-svg-chart" role="img" aria-label="Traffic trend chart">' +
+			'<div class="kmbkmt-svg-wrap">' +
+			'<svg viewBox="0 0 ' + W + ' ' + H + '" class="kmbkmt-svg-chart" role="img" aria-label="Traffic trend chart">' +
 			'<defs><linearGradient id="mcftAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
 			'<stop offset="0%" stop-color="#4f46e5" stop-opacity="0.22" />' +
 			'<stop offset="100%" stop-color="#4f46e5" stop-opacity="0.01" />' +
@@ -234,17 +234,17 @@
 			'<path d="' + areaPath + '" fill="url(#mcftAreaGrad)" />' +
 			prevPathSvg +
 			'<path d="' + linePath + '" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />' +
-			'<line id="mcft-crosshair" x1="0" y1="' + padT + '" x2="0" y2="' + (padT + plotH) + '" stroke="#4f46e5" stroke-opacity="0.35" stroke-width="1" style="display:none" />' +
+			'<line id="kmbkmt-crosshair" x1="0" y1="' + padT + '" x2="0" y2="' + (padT + plotH) + '" stroke="#4f46e5" stroke-opacity="0.35" stroke-width="1" style="display:none" />' +
 			hoverRects +
 			xLabelsSvg +
 			'</svg>' +
-			'<div id="mcft-tooltip" class="mcft-tooltip" hidden></div>' +
+			'<div id="kmbkmt-tooltip" class="kmbkmt-tooltip" hidden></div>' +
 			'</div>';
 
-		var tooltip = document.getElementById('mcft-tooltip');
-		var crosshair = document.getElementById('mcft-crosshair');
+		var tooltip = document.getElementById('kmbkmt-tooltip');
+		var crosshair = document.getElementById('kmbkmt-crosshair');
 
-		wrap.querySelectorAll('.mcft-hit').forEach(function (rect) {
+		wrap.querySelectorAll('.kmbkmt-hit').forEach(function (rect) {
 			rect.addEventListener('mouseenter', function () {
 				var idx = parseInt(rect.getAttribute('data-idx'), 10);
 				var pt = series[idx];
@@ -257,11 +257,11 @@
 				}
 				if (tooltip && pt) {
 					var curVal = metric === 'avg_engagement' ? fmtTime(pt[metric]) : fmtNum(pt[metric]);
-					var html = '<div class="mcft-tt-date">' + esc(pt.bucket) + '</div>' +
-						'<div class="mcft-tt-row"><span class="mcft-tt-dot" style="background:#4f46e5"></span> Current: <strong>' + esc(curVal) + '</strong></div>';
+					var html = '<div class="kmbkmt-tt-date">' + esc(pt.bucket) + '</div>' +
+						'<div class="kmbkmt-tt-row"><span class="kmbkmt-tt-dot" style="background:#4f46e5"></span> Current: <strong>' + esc(curVal) + '</strong></div>';
 					if (state.compare && prevPt) {
 						var pVal = metric === 'avg_engagement' ? fmtTime(prevPt[metric]) : fmtNum(prevPt[metric]);
-						html += '<div class="mcft-tt-row"><span class="mcft-tt-dot" style="background:#94a3b8"></span> Previous (' + esc(prevPt.bucket) + '): <strong>' + esc(pVal) + '</strong></div>';
+						html += '<div class="kmbkmt-tt-row"><span class="kmbkmt-tt-dot" style="background:#94a3b8"></span> Previous (' + esc(prevPt.bucket) + '): <strong>' + esc(pVal) + '</strong></div>';
 					}
 					tooltip.innerHTML = html;
 					tooltip.hidden = false;
@@ -286,11 +286,11 @@
 	function renderBarList(items, opts) {
 		opts = opts || {};
 		if (!items || !items.length) {
-			return '<p class="mcft-empty">' + esc(opts.empty || 'No data recorded for this period.') + '</p>';
+			return '<p class="kmbkmt-empty">' + esc(opts.empty || 'No data recorded for this period.') + '</p>';
 		}
 		var valKey = opts.valKey || 'visitors';
 		var max = Math.max(1, Math.max.apply(null, items.map(function (i) { return Number(i[valKey] || 0); })));
-		var html = '<div class="mcft-bar-list">';
+		var html = '<div class="kmbkmt-bar-list">';
 		items.forEach(function (item) {
 			var label = item[opts.labelKey || 'label'] || item.url_path || item.event_label || '(none)';
 			var val = Number(item[valKey] || 0);
@@ -300,13 +300,13 @@
 			var filterVal = item[opts.filterValKey || 'key'] || item.url_path || '';
 			var clickable = filterKey && filterVal;
 
-			html += '<div class="mcft-bar-item' + (clickable ? ' is-clickable' : '') + '"' +
+			html += '<div class="kmbkmt-bar-item' + (clickable ? ' is-clickable' : '') + '"' +
 				(clickable ? ' data-filter-key="' + esc(filterKey) + '" data-filter-val="' + esc(filterVal) + '"' : '') + '>' +
-				'<div class="mcft-bar-fill" style="width:' + pct + '%"></div>' +
-				'<div class="mcft-bar-content">' +
-				'<span class="mcft-bar-name" title="' + esc(label) + '">' + esc(label) + '</span>' +
-				'<span class="mcft-bar-meta">' +
-				(sub ? '<span class="mcft-bar-sub">' + esc(sub) + '</span>' : '') +
+				'<div class="kmbkmt-bar-fill" style="width:' + pct + '%"></div>' +
+				'<div class="kmbkmt-bar-content">' +
+				'<span class="kmbkmt-bar-name" title="' + esc(label) + '">' + esc(label) + '</span>' +
+				'<span class="kmbkmt-bar-meta">' +
+				(sub ? '<span class="kmbkmt-bar-sub">' + esc(sub) + '</span>' : '') +
 				'<strong>' + esc(fmtNum(val)) + '</strong>' +
 				'</span></div></div>';
 		});
@@ -316,16 +316,16 @@
 
 	function renderDonut(items, emptyText) {
 		if (!items || !items.length) {
-			return '<p class="mcft-empty">' + esc(emptyText || 'No data yet.') + '</p>';
+			return '<p class="kmbkmt-empty">' + esc(emptyText || 'No data yet.') + '</p>';
 		}
 		var total = items.reduce(function (acc, i) { return acc + Number(i.visitors || 0); }, 0);
-		if (total <= 0) return '<p class="mcft-empty">' + esc(emptyText || 'No data yet.') + '</p>';
+		if (total <= 0) return '<p class="kmbkmt-empty">' + esc(emptyText || 'No data yet.') + '</p>';
 
 		var R = 52;
 		var C = 2 * Math.PI * R;
 		var offset = 0;
 		var segs = '';
-		var legend = '<div class="mcft-donut-legend">';
+		var legend = '<div class="kmbkmt-donut-legend">';
 
 		items.slice(0, 6).forEach(function (item, idx) {
 			var val = Number(item.visitors || 0);
@@ -337,16 +337,16 @@
 				'stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 70 70)" />';
 			offset += len;
 
-			legend += '<div class="mcft-legend-row">' +
-				'<span class="mcft-tt-dot" style="background:' + color + '"></span>' +
-				'<span class="mcft-legend-name">' + esc(item.label) + '</span>' +
+			legend += '<div class="kmbkmt-legend-row">' +
+				'<span class="kmbkmt-tt-dot" style="background:' + color + '"></span>' +
+				'<span class="kmbkmt-legend-name">' + esc(item.label) + '</span>' +
 				'<strong>' + Math.round(share * 100) + '%</strong>' +
 				'</div>';
 		});
 		legend += '</div>';
 
-		return '<div class="mcft-donut-wrap">' +
-			'<svg viewBox="0 0 140 140" class="mcft-donut-svg">' +
+		return '<div class="kmbkmt-donut-wrap">' +
+			'<svg viewBox="0 0 140 140" class="kmbkmt-donut-svg">' +
 			'<circle cx="70" cy="70" r="' + R + '" fill="none" stroke="#f1f5f9" stroke-width="18" />' +
 			segs +
 			'<text x="70" y="68" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">' + esc(fmtNum(total)) + '</text>' +
@@ -355,14 +355,14 @@
 	}
 
 	function card(title, subtitle, bodyHtml) {
-		return '<div class="mcft-card">' +
-			'<div class="mcft-card-head"><div><h3>' + esc(title) + '</h3>' +
-			(subtitle ? '<span class="mcft-muted">' + esc(subtitle) + '</span>' : '') +
+		return '<div class="kmbkmt-card">' +
+			'<div class="kmbkmt-card-head"><div><h3>' + esc(title) + '</h3>' +
+			(subtitle ? '<span class="kmbkmt-muted">' + esc(subtitle) + '</span>' : '') +
 			'</div></div>' + bodyHtml + '</div>';
 	}
 
 	function renderTabPanels() {
-		var container = document.getElementById('mcft-tab-panels');
+		var container = document.getElementById('kmbkmt-tab-panels');
 		if (!container || !state.data) return;
 		var d = state.data;
 
@@ -391,11 +391,11 @@
 
 			container.innerHTML =
 				card('Page Performance Breakdown', 'Click any path to filter the entire dashboard', pagesTable) +
-				'<div class="mcft-grid-2">' +
+				'<div class="kmbkmt-grid-2">' +
 				card('Top Entry (Landing) Pages', 'First page visited in each session', entriesList) +
 				card('Top Authors', 'Ranked by singular post views', authorsTable) +
 				'</div>' +
-				'<div class="mcft-grid-2">' +
+				'<div class="kmbkmt-grid-2">' +
 				card('Content by Post Type', 'Distribution across posts, pages & CPTs', renderBarList(d.post_types || [], { valKey: 'pageviews', empty: 'No post types recorded yet.' })) +
 				card('404 Error Pages', 'Broken links visitors hit', notFoundList) +
 				'</div>';
@@ -405,16 +405,16 @@
 		if (state.tab === 'acquisition') {
 			var u = d.utm || {};
 			container.innerHTML =
-				'<div class="mcft-grid-2">' +
+				'<div class="kmbkmt-grid-2">' +
 				card('Acquisition Channels', 'Click a channel below to drill down', renderDonut(d.channels || [], 'No channel data yet.')) +
 				card('Top Referring Domains', 'Click any referrer to filter', renderBarList(d.referrers || [], { filterKey: 'referrer', filterValKey: 'key', subFn: function (r) { return r.channel + ' · ' + r.pageviews + ' views'; } })) +
 				'</div>' +
-				'<div class="mcft-grid-3">' +
+				'<div class="kmbkmt-grid-3">' +
 				card('UTM Campaigns', 'utm_campaign parameter', renderBarList(u.campaign || [], { filterKey: 'utm_campaign', filterValKey: 'key', empty: 'No utm_campaign traffic yet.' })) +
 				card('UTM Sources', 'utm_source parameter', renderBarList(u.source || [], { empty: 'No utm_source traffic yet.' })) +
 				card('UTM Mediums', 'utm_medium parameter', renderBarList(u.medium || [], { empty: 'No utm_medium traffic yet.' })) +
 				'</div>' +
-				'<div class="mcft-grid-2">' +
+				'<div class="kmbkmt-grid-2">' +
 				card('UTM Terms', 'utm_term parameter', renderBarList(u.term || [], { empty: 'No utm_term traffic yet.' })) +
 				card('UTM Content', 'utm_content parameter', renderBarList(u.content || [], { empty: 'No utm_content traffic yet.' })) +
 				'</div>';
@@ -424,20 +424,20 @@
 		if (state.tab === 'events') {
 			var ev = d.events || {};
 			container.innerHTML =
-				'<div class="mcft-grid-2">' +
+				'<div class="kmbkmt-grid-2">' +
 				card('Outbound Link Clicks', 'External destinations clicked by visitors', renderBarList(ev.outbound || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.unique_visitors + ' visitors'; }, empty: 'No outbound clicks recorded yet.' })) +
 				card('File Downloads', 'Tracked downloads (.pdf, .zip, .csv, etc.)', renderBarList(ev.downloads || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.unique_visitors + ' visitors'; }, empty: 'No file downloads recorded yet.' })) +
 				'</div>' +
-				'<div class="mcft-grid-2">' +
+				'<div class="kmbkmt-grid-2">' +
 				card('Internal Site Searches', 'What visitors searched for on your site', renderBarList(ev.searches || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.unique_visitors + ' visitors'; }, empty: 'No internal searches recorded yet.' })) +
-				card('Custom JS Events', 'Triggered via window.metriccraft.track()', renderBarList(ev.custom || [], { labelKey: 'event_name', valKey: 'total_count', subFn: function (e) { return (e.event_label || '') + (e.total_value > 0 ? ' · $' + e.total_value : ''); }, empty: 'No custom events recorded yet. Call window.metriccraft.track("event_name") in JS.' })) +
+				card('Custom JS Events', 'Triggered via window.kmbkMetricEngine.track()', renderBarList(ev.custom || [], { labelKey: 'event_name', valKey: 'total_count', subFn: function (e) { return (e.event_label || '') + (e.total_value > 0 ? ' · $' + e.total_value : ''); }, empty: 'No custom events recorded yet. Call window.kmbkMetricEngine.track("event_name") in JS.' })) +
 				'</div>';
 			return;
 		}
 
 		// Default: Overview tab.
 		container.innerHTML =
-			'<div class="mcft-grid-2">' +
+			'<div class="kmbkmt-grid-2">' +
 			card('Top Pages', 'Click any page to drill down', renderBarList((d.pages || []).slice(0, 12), {
 				labelKey: 'url_path',
 				valKey: 'pageviews',
@@ -451,12 +451,12 @@
 				subFn: function (r) { return r.channel + ' · ' + r.pageviews + ' views'; }
 			})) +
 			'</div>' +
-			'<div class="mcft-grid-3">' +
+			'<div class="kmbkmt-grid-3">' +
 			card('Channels', 'Acquisition mix', renderDonut(d.channels || [], 'No channel data yet.')) +
 			card('Devices', 'Desktop vs Mobile vs Tablet', renderDonut(d.devices || [], 'No device data yet.')) +
 			card('Browsers', 'Top browsers', renderBarList(d.browsers || [], { subFn: function (b) { return b.pageviews + ' views'; } })) +
 			'</div>' +
-			'<div class="mcft-grid-3">' +
+			'<div class="kmbkmt-grid-3">' +
 			card('Operating Systems', 'Visitor platforms', renderBarList(d.os || [], { subFn: function (o) { return o.pageviews + ' views'; } })) +
 			card('Screen Widths', 'Viewport distribution', renderBarList(d.screens || [], { empty: 'No viewport buckets yet.' })) +
 			card('Countries (Edge Headers)', 'Populated automatically behind Cloudflare / GeoIP', renderBarList(d.countries || [], { empty: 'No country headers detected (Cloudflare / GeoIP optional).' })) +
@@ -464,40 +464,40 @@
 	}
 
 	function renderPagesDetailTable(pages) {
-		if (!pages.length) return '<p class="mcft-empty">No pages recorded in this period.</p>';
+		if (!pages.length) return '<p class="kmbkmt-empty">No pages recorded in this period.</p>';
 		var rows = pages.map(function (p) {
-			return '<tr class="mcft-row-click" data-filter-key="page" data-filter-val="' + esc(p.url_path) + '">' +
-				'<td><code>' + esc(p.url_path) + '</code>' + (p.page_title ? '<div class="mcft-muted">' + esc(p.page_title) + '</div>' : '') + '</td>' +
-				'<td class="mcft-num"><strong>' + esc(fmtNum(p.pageviews)) + '</strong></td>' +
-				'<td class="mcft-num">' + esc(fmtNum(p.visitors)) + '</td>' +
-				'<td class="mcft-num">' + esc(fmtNum(p.entries)) + '</td>' +
-				'<td class="mcft-num">' + esc(fmtTime(p.avg_engagement)) + '</td>' +
-				'<td class="mcft-num">' + Math.round(Number(p.avg_scroll || 0)) + '%</td>' +
+			return '<tr class="kmbkmt-row-click" data-filter-key="page" data-filter-val="' + esc(p.url_path) + '">' +
+				'<td><code>' + esc(p.url_path) + '</code>' + (p.page_title ? '<div class="kmbkmt-muted">' + esc(p.page_title) + '</div>' : '') + '</td>' +
+				'<td class="kmbkmt-num"><strong>' + esc(fmtNum(p.pageviews)) + '</strong></td>' +
+				'<td class="kmbkmt-num">' + esc(fmtNum(p.visitors)) + '</td>' +
+				'<td class="kmbkmt-num">' + esc(fmtNum(p.entries)) + '</td>' +
+				'<td class="kmbkmt-num">' + esc(fmtTime(p.avg_engagement)) + '</td>' +
+				'<td class="kmbkmt-num">' + Math.round(Number(p.avg_scroll || 0)) + '%</td>' +
 				'</tr>';
 		}).join('');
-		return '<table class="widefat striped mcft-table"><thead><tr>' +
-			'<th>Page</th><th class="mcft-num">Pageviews</th><th class="mcft-num">Visitors</th>' +
-			'<th class="mcft-num">Entries</th><th class="mcft-num">Avg. Time</th><th class="mcft-num">Avg. Scroll</th>' +
+		return '<table class="widefat striped kmbkmt-table"><thead><tr>' +
+			'<th>Page</th><th class="kmbkmt-num">Pageviews</th><th class="kmbkmt-num">Visitors</th>' +
+			'<th class="kmbkmt-num">Entries</th><th class="kmbkmt-num">Avg. Time</th><th class="kmbkmt-num">Avg. Scroll</th>' +
 			'</tr></thead><tbody>' + rows + '</tbody></table>';
 	}
 
 	// Event Listeners
-	app.querySelectorAll('.mcft-range-btn').forEach(function (btn) {
+	app.querySelectorAll('.kmbkmt-range-btn').forEach(function (btn) {
 		btn.addEventListener('click', function () {
-			app.querySelectorAll('.mcft-range-btn').forEach(function (b) { b.classList.remove('is-active'); });
+			app.querySelectorAll('.kmbkmt-range-btn').forEach(function (b) { b.classList.remove('is-active'); });
 			btn.classList.add('is-active');
 			state.range = btn.getAttribute('data-range') || '30d';
 			fetchStats();
 		});
 	});
 
-	var applyDatesBtn = document.getElementById('mcft-apply-dates');
+	var applyDatesBtn = document.getElementById('kmbkmt-apply-dates');
 	if (applyDatesBtn) {
 		applyDatesBtn.addEventListener('click', function () {
-			var s = document.getElementById('mcft-start-date').value;
-			var e = document.getElementById('mcft-end-date').value;
+			var s = document.getElementById('kmbkmt-start-date').value;
+			var e = document.getElementById('kmbkmt-end-date').value;
 			if (!s || !e) return;
-			app.querySelectorAll('.mcft-range-btn').forEach(function (b) { b.classList.remove('is-active'); });
+			app.querySelectorAll('.kmbkmt-range-btn').forEach(function (b) { b.classList.remove('is-active'); });
 			state.range = 'custom';
 			state.start = s;
 			state.end = e;
@@ -505,7 +505,7 @@
 		});
 	}
 
-	var compareToggle = document.getElementById('mcft-compare-prev');
+	var compareToggle = document.getElementById('kmbkmt-compare-prev');
 	if (compareToggle) {
 		compareToggle.addEventListener('change', function () {
 			state.compare = !!compareToggle.checked;
@@ -529,7 +529,7 @@
 			fetchStats();
 			return;
 		}
-		if (e.target && e.target.id === 'mcft-clear-all-filters') {
+		if (e.target && e.target.id === 'kmbkmt-clear-all-filters') {
 			state.filters = {};
 			fetchStats();
 			return;

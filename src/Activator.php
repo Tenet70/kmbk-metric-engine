@@ -1,15 +1,15 @@
 <?php
 /**
- * Activation and deactivation lifecycle hooks for MetricCraft.
+ * Activation and deactivation lifecycle hooks for KMBK Metric Engine.
  *
- * @package MetricCraft
+ * @package KMBKMetricEngine
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft;
+namespace KMBKMetricEngine;
 
-use MetricCraft\Database\Schema;
+use KMBKMetricEngine\Database\Schema;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -19,12 +19,12 @@ final class Activator {
 
 	public static function activate(): void {
 		Schema::create_tables();
-		update_option( 'metriccraft_db_version', METRICCRAFT_DB_VERSION );
-		update_option( 'metriccraft_version', METRICCRAFT_VERSION );
+		update_option( 'kmbk_metric_engine_db_version', KMBK_METRIC_ENGINE_DB_VERSION );
+		update_option( 'kmbk_metric_engine_version', KMBK_METRIC_ENGINE_VERSION );
 
-		if ( false === get_option( 'metriccraft_settings' ) ) {
+		if ( false === get_option( 'kmbk_metric_engine_settings' ) ) {
 			add_option(
-				'metriccraft_settings',
+				'kmbk_metric_engine_settings',
 				array(
 					'tracking_enabled'         => 1,
 					'respect_dnt'              => 1,
@@ -44,9 +44,9 @@ final class Activator {
 		}
 
 		// Initialize daily privacy salt.
-		if ( false === get_option( 'metriccraft_daily_salt' ) ) {
+		if ( false === get_option( 'kmbk_metric_engine_daily_salt' ) ) {
 			update_option(
-				'metriccraft_daily_salt',
+				'kmbk_metric_engine_daily_salt',
 				array(
 					'date' => gmdate( 'Y-m-d' ),
 					'salt' => wp_generate_password( 64, true, true ),
@@ -55,12 +55,12 @@ final class Activator {
 			);
 		}
 
-		if ( ! wp_next_scheduled( 'metriccraft_daily_maintenance' ) ) {
-			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'metriccraft_daily_maintenance' );
+		if ( ! wp_next_scheduled( 'kmbk_metric_engine_daily_maintenance' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'kmbk_metric_engine_daily_maintenance' );
 		}
 	}
 
 	public static function deactivate(): void {
-		wp_clear_scheduled_hook( 'metriccraft_daily_maintenance' );
+		wp_clear_scheduled_hook( 'kmbk_metric_engine_daily_maintenance' );
 	}
 }

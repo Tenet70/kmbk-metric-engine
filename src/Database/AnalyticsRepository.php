@@ -1,15 +1,15 @@
 <?php
 /**
- * High-performance Analytics Repository for MetricCraft.
+ * High-performance Analytics Repository for KMBK Metric Engine.
  *
  * Uses %i identifier placeholders and static prepared queries throughout.
  *
- * @package MetricCraft\Database
+ * @package KMBKMetricEngine\Database
  */
 
 declare(strict_types=1);
 
-namespace MetricCraft\Database;
+namespace KMBKMetricEngine\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -19,12 +19,12 @@ class AnalyticsRepository {
 
 	public function pageviews_table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'mcft_pageviews';
+		return $wpdb->prefix . 'kmbkmt_pageviews';
 	}
 
 	public function daily_table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'mcft_daily_stats';
+		return $wpdb->prefix . 'kmbkmt_daily_stats';
 	}
 
 	/**
@@ -512,7 +512,7 @@ class AnalyticsRepository {
 				$key      = (string) $r->dim_key;
 				$result[] = array(
 					'key'       => $key,
-					'label'     => '' !== $key ? $key : __( 'Unknown', 'metriccraft' ),
+					'label'     => '' !== $key ? $key : __( 'Unknown', 'kmbk-metric-engine' ),
 					'pageviews' => (int) $r->pageviews,
 					'visitors'  => (int) $r->visitors,
 				);
