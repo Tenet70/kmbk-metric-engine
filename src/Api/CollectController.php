@@ -63,16 +63,33 @@ class CollectController {
 			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'disabled' ), 202 );
 		}
 
+		// Reject cross-origin beacon spam from unrelated domains.
+		if ( ! $this->privacy->is_same_site_origin() ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'forbidden_origin' ), 403 );
+		}
+
 		if ( ! empty( $settings['respect_dnt'] ) && $this->privacy->has_opt_out_header() ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'dnt' ), 202 );
 		}
 
-		$ua = $this->privacy->get_user_agent();
-		if ( $this->privacy->is_bot( $ua ) ) {
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) || empty( $body ) ) {
+			$decoded = json_decode( (string) $request->get_body(), true );
+			$body    = is_array( $decoded ) ? $decoded : array();
+		}
+
+		$ua       = $this->privacy->get_user_agent();
+		$bot_info = $this->privacy->detect_bot_details( $ua );
+		if ( null !== $bot_info ) {
+			do_action( 'kmbk_metric_engine_bot_detected', $bot_info, $body, $ua );
 			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'bot' ), 202 );
 		}
 
-		$ip           = $this->privacy->get_request_ip();
+		$ip = $this->privacy->get_request_ip();
+		if ( $this->privacy->is_ip_excluded( $ip ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'excluded_ip' ), 202 );
+		}
+
 		$visitor_hash = $this->privacy->generate_visitor_hash( $ip, $ua );
 		$session_hash = $this->privacy->generate_session_hash( $visitor_hash );
 
@@ -83,12 +100,6 @@ class CollectController {
 			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'rate_limited' ), 429 );
 		}
 		set_transient( $rl_key, $rl_count + 1, MINUTE_IN_SECONDS );
-
-		$body = $request->get_json_params();
-		if ( ! is_array( $body ) || empty( $body ) ) {
-			$decoded = json_decode( (string) $request->get_body(), true );
-			$body    = is_array( $decoded ) ? $decoded : array();
-		}
 
 		$type = sanitize_key( (string) ( $body['type'] ?? 'pageview' ) );
 

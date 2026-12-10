@@ -1,6 +1,6 @@
 <?php
 /**
- * KMBK Metric Engine Tabbed Settings Page.
+ * KMBK Metric Engine Tabbed Settings & Storage Diagnostics Page.
  *
  * @package KMBKMetricEngine\Admin
  */
@@ -20,6 +20,22 @@ class SettingsPage {
 			return;
 		}
 
+		// Manual Maintenance Rollup action.
+		if ( ! empty( $_POST['kmbkmt_maint_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmt_maint_nonce'] ) ), 'kmbkmt_run_maint' ) ) {
+			kmbk_metric_engine()->run_daily_maintenance();
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'page'       => 'kmbk-metric-engine-settings',
+						'tab'        => 'general',
+						'kmbkmt_msg' => 'maint_done',
+					),
+					admin_url( 'admin.php' )
+				)
+			);
+			exit;
+		}
+
 		if ( empty( $_POST['kmbkmt_settings_nonce'] ) ) {
 			return;
 		}
@@ -30,7 +46,9 @@ class SettingsPage {
 		$existing = kmbk_metric_engine()->get_settings();
 
 		$raw_roles      = isset( $_POST['excluded_roles'] ) && is_array( $_POST['excluded_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['excluded_roles'] ) ) : array();
+		$viewer_roles   = isset( $_POST['viewer_roles'] ) && is_array( $_POST['viewer_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['viewer_roles'] ) ) : array();
 		$excluded_paths = isset( $_POST['excluded_paths'] ) ? sanitize_textarea_field( wp_unslash( $_POST['excluded_paths'] ) ) : '';
+		$excluded_ips   = isset( $_POST['excluded_ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['excluded_ips'] ) ) : '';
 		$retention_days = isset( $_POST['retention_days'] ) ? absint( $_POST['retention_days'] ) : 365;
 
 		$updated = array_merge(
@@ -40,11 +58,16 @@ class SettingsPage {
 				'respect_dnt'              => ! empty( $_POST['respect_dnt'] ) ? 1 : 0,
 				'track_outbound'           => ! empty( $_POST['track_outbound'] ) ? 1 : 0,
 				'track_downloads'          => ! empty( $_POST['track_downloads'] ) ? 1 : 0,
+				'track_contacts'           => ! empty( $_POST['track_contacts'] ) ? 1 : 0,
+				'track_forms'              => ! empty( $_POST['track_forms'] ) ? 1 : 0,
+				'track_spa'                => ! empty( $_POST['track_spa'] ) ? 1 : 0,
 				'track_404'                => ! empty( $_POST['track_404'] ) ? 1 : 0,
 				'track_search'             => ! empty( $_POST['track_search'] ) ? 1 : 0,
 				'track_scroll_engagement'  => ! empty( $_POST['track_scroll_engagement'] ) ? 1 : 0,
 				'excluded_roles'           => array_values( array_filter( $raw_roles ) ),
+				'viewer_roles'             => array_values( array_filter( $viewer_roles ) ),
 				'excluded_paths'           => $excluded_paths,
+				'excluded_ips'             => $excluded_ips,
 				'retention_days'           => $retention_days,
 				'show_posts_column'        => ! empty( $_POST['show_posts_column'] ) ? 1 : 0,
 				'show_dashboard_widget'    => ! empty( $_POST['show_dashboard_widget'] ) ? 1 : 0,
@@ -57,8 +80,8 @@ class SettingsPage {
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'page'     => 'kmbk-metric-engine-settings',
-					'tab'      => 'general',
+					'page'       => 'kmbk-metric-engine-settings',
+					'tab'        => 'general',
 					'kmbkmt_msg' => 'saved',
 				),
 				admin_url( 'admin.php' )
@@ -74,7 +97,7 @@ class SettingsPage {
 		);
 
 		/**
-		 * Allow KMBK Metric Engine Pro to register additional settings tabs (Reports, Sharing, License).
+		 * Allow KMBK Metric Engine Pro to register additional settings tabs (Reports, Alerts, License).
 		 *
 		 * @param array<string, string> $tabs Tab slug => label.
 		 */
@@ -93,12 +116,14 @@ class SettingsPage {
 			<?php
 			AdminMenu::render_header(
 				__( 'KMBK Metric Engine Settings', 'kmbk-metric-engine' ),
-				__( 'Configure cookieless privacy rules, automatic event tracking, and data retention.', 'kmbk-metric-engine' )
+				__( 'Configure cookieless privacy rules, automatic behavioral tracking, permissions, and storage diagnostics.', 'kmbk-metric-engine' )
 			);
 			?>
 
 			<?php if ( 'saved' === $msg ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Settings saved.', 'kmbk-metric-engine' ); ?></p></div>
+			<?php elseif ( 'maint_done' === $msg ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Daily summary rollup & retention cleanup completed.', 'kmbk-metric-engine' ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( count( $tabs ) > 1 ) : ?>
@@ -135,6 +160,9 @@ class SettingsPage {
 	private function render_general_tab( array $s ): void {
 		$wp_roles       = wp_roles()->get_names();
 		$excluded_roles = is_array( $s['excluded_roles'] ?? null ) ? $s['excluded_roles'] : array();
+		$viewer_roles   = is_array( $s['viewer_roles'] ?? null ) ? $s['viewer_roles'] : array();
+		$storage        = kmbk_metric_engine()->analytics->get_storage_stats();
+		$detected_ip    = kmbk_metric_engine()->privacy->get_request_ip();
 		?>
 		<form method="post" class="kmbkmt-card">
 			<?php wp_nonce_field( 'kmbkmt_save_settings', 'kmbkmt_settings_nonce' ); ?>
@@ -180,6 +208,18 @@ class SettingsPage {
 								<?php esc_html_e( 'File download clicks (.pdf, .zip, .csv, .docx, .mp4, etc.)', 'kmbk-metric-engine' ); ?>
 							</label>
 							<label style="display:block;margin-bottom:6px;">
+								<input type="checkbox" name="track_contacts" value="1" <?php checked( ! empty( $s['track_contacts'] ) ); ?> />
+								<?php esc_html_e( 'Email (mailto:) & Phone (tel:) contact link clicks', 'kmbk-metric-engine' ); ?>
+							</label>
+							<label style="display:block;margin-bottom:6px;">
+								<input type="checkbox" name="track_forms" value="1" <?php checked( ! empty( $s['track_forms'] ) ); ?> />
+								<?php esc_html_e( 'Zero-code form submissions (native HTML, CF7, WPForms, Gravity, Fluent, KMBK Page Engine)', 'kmbk-metric-engine' ); ?>
+							</label>
+							<label style="display:block;margin-bottom:6px;">
+								<input type="checkbox" name="track_spa" value="1" <?php checked( ! empty( $s['track_spa'] ) ); ?> />
+								<?php esc_html_e( 'SPA / AJAX History API navigation (pushState / popstate)', 'kmbk-metric-engine' ); ?>
+							</label>
+							<label style="display:block;margin-bottom:6px;">
 								<input type="checkbox" name="track_404" value="1" <?php checked( ! empty( $s['track_404'] ) ); ?> />
 								<?php esc_html_e( '404 Not Found error pages', 'kmbk-metric-engine' ); ?>
 							</label>
@@ -204,10 +244,42 @@ class SettingsPage {
 					</td>
 				</tr>
 				<tr>
+					<th><?php esc_html_e( 'Dashboard Viewer Roles', 'kmbk-metric-engine' ); ?></th>
+					<td>
+						<div class="kmbkmt-role-grid">
+							<?php foreach ( $wp_roles as $role_key => $role_label ) : ?>
+								<?php if ( 'administrator' === $role_key ) : ?>
+									<?php continue; ?>
+								<?php endif; ?>
+								<label>
+									<input type="checkbox" name="viewer_roles[]" value="<?php echo esc_attr( $role_key ); ?>" <?php checked( in_array( $role_key, $viewer_roles, true ) ); ?> />
+									<?php echo esc_html( translate_user_role( $role_label ) ); ?>
+								</label>
+							<?php endforeach; ?>
+						</div>
+						<p class="description"><?php esc_html_e( 'Administrators always have full access. Grant additional roles read-only access to the Analytics Dashboard.', 'kmbk-metric-engine' ); ?></p>
+					</td>
+				</tr>
+				<tr>
 					<th><label for="kmbkmt_excluded_paths"><?php esc_html_e( 'Excluded URL Prefixes', 'kmbk-metric-engine' ); ?></label></th>
 					<td>
-						<textarea id="kmbkmt_excluded_paths" name="excluded_paths" rows="4" class="large-text code" placeholder="/checkout&#10;/my-account"><?php echo esc_textarea( (string) ( $s['excluded_paths'] ?? '' ) ); ?></textarea>
+						<textarea id="kmbkmt_excluded_paths" name="excluded_paths" rows="3" class="large-text code" placeholder="/checkout&#10;/my-account"><?php echo esc_textarea( (string) ( $s['excluded_paths'] ?? '' ) ); ?></textarea>
 						<p class="description"><?php esc_html_e( 'One path prefix per line (e.g. /staging or /private-preview).', 'kmbk-metric-engine' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="kmbkmt_excluded_ips"><?php esc_html_e( 'Excluded IP Addresses / CIDR', 'kmbk-metric-engine' ); ?></label></th>
+					<td>
+						<textarea id="kmbkmt_excluded_ips" name="excluded_ips" rows="3" class="large-text code" placeholder="203.0.113.10&#10;192.168.1.0/24"><?php echo esc_textarea( (string) ( $s['excluded_ips'] ?? '' ) ); ?></textarea>
+						<p class="description">
+							<?php
+							printf(
+								/* translators: %s: current detected IP */
+								esc_html__( 'One IPv4/IPv6 address or IPv4 CIDR block per line (evaluated in memory only — never stored with analytics hits). Your current IP: %s', 'kmbk-metric-engine' ),
+								'<code>' . esc_html( $detected_ip ?: 'unknown' ) . '</code>'
+							);
+							?>
+						</p>
 					</td>
 				</tr>
 				<tr>
@@ -243,6 +315,62 @@ class SettingsPage {
 
 			<?php submit_button( __( 'Save Settings', 'kmbk-metric-engine' ) ); ?>
 		</form>
+
+		<div class="kmbkmt-grid-2" style="margin-top:16px;">
+			<div class="kmbkmt-card">
+				<h3 style="margin-top:0;"><?php esc_html_e( 'Database Storage & Diagnostics', 'kmbk-metric-engine' ); ?></h3>
+				<table class="widefat striped kmbkmt-table" style="margin-bottom:12px;">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Table', 'kmbk-metric-engine' ); ?></th>
+							<th class="kmbkmt-num"><?php esc_html_e( 'Rows', 'kmbk-metric-engine' ); ?></th>
+							<th class="kmbkmt-num"><?php esc_html_e( 'Size (MB)', 'kmbk-metric-engine' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $storage as $tbl_key => $info ) : ?>
+							<tr>
+								<td><code>kmbkmt_<?php echo esc_html( $tbl_key ); ?></code></td>
+								<td class="kmbkmt-num"><?php echo esc_html( number_format_i18n( (int) $info['rows'] ) ); ?></td>
+								<td class="kmbkmt-num"><?php echo esc_html( number_format( (float) $info['size_mb'], 2 ) . ' MB' ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p class="description" style="margin-bottom:10px;">
+					<?php
+					printf(
+						/* translators: %s: timezone string */
+						esc_html__( 'Site Timezone: %s · Tracking Endpoint: ', 'kmbk-metric-engine' ),
+						'<strong>' . esc_html( wp_timezone_string() ) . '</strong>'
+					);
+					?>
+					<code><?php echo esc_html( rest_url( 'kmbk-metric-engine/v1/collect' ) ); ?></code>
+				</p>
+				<form method="post">
+					<?php wp_nonce_field( 'kmbkmt_run_maint', 'kmbkmt_maint_nonce' ); ?>
+					<button type="submit" class="button button-secondary"><?php esc_html_e( 'Run Rollup & Retention Cleanup Now', 'kmbk-metric-engine' ); ?></button>
+				</form>
+			</div>
+
+			<div class="kmbkmt-card">
+				<h3 style="margin-top:0;"><?php esc_html_e( 'Frontend Shortcodes & Click Tracking', 'kmbk-metric-engine' ); ?></h3>
+				<ul style="list-style:disc;margin-left:18px;font-size:13px;">
+					<li style="margin-bottom:8px;">
+						<code>[kmbk_metric_engine_views days="0" suffix=" views"]</code><br />
+						<span class="kmbkmt-muted"><?php esc_html_e( 'Displays the current post or page view count (set days="30" for 30-day views).', 'kmbk-metric-engine' ); ?></span>
+					</li>
+					<li style="margin-bottom:8px;">
+						<code>[kmbk_metric_engine_popular_posts days="30" limit="5" post_type="post"]</code><br />
+						<span class="kmbkmt-muted"><?php esc_html_e( 'Lists your most-viewed posts over the selected timeframe.', 'kmbk-metric-engine' ); ?></span>
+					</li>
+					<li style="margin-bottom:0;">
+						<code>data-kmbk-track="cta_click" data-kmbk-label="Hero Button"</code><br />
+						<span class="kmbkmt-muted"><?php esc_html_e( 'Add to any HTML button or link for zero-code custom click tracking.', 'kmbk-metric-engine' ); ?></span>
+					</li>
+				</ul>
+			</div>
+		</div>
 		<?php
 	}
 }

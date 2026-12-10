@@ -17,6 +17,7 @@ use KMBKMetricEngine\Api\StatsController;
 use KMBKMetricEngine\Database\AnalyticsRepository;
 use KMBKMetricEngine\Database\EventRepository;
 use KMBKMetricEngine\Database\Schema;
+use KMBKMetricEngine\Frontend\Shortcodes;
 use KMBKMetricEngine\Tracking\PrivacyEngine;
 use KMBKMetricEngine\Tracking\TrackerAssets;
 
@@ -60,12 +61,13 @@ final class Plugin {
 		// Daily maintenance: rotate salt, aggregate daily rollups, prune expired raw records.
 		add_action( 'kmbk_metric_engine_daily_maintenance', array( $this, 'run_daily_maintenance' ) );
 
-		// REST API endpoints (/collect, /stats).
+		// REST API endpoints (/collect, /stats, /annotations).
 		( new CollectController( $this->analytics, $this->events, $this->privacy ) )->register_hooks();
 		( new StatsController( $this->analytics, $this->events ) )->register_hooks();
 
-		// Lightweight frontend tracker.
+		// Lightweight frontend tracker & public view/popular-posts shortcodes.
 		( new TrackerAssets( $this->privacy ) )->register_hooks();
+		( new Shortcodes( $this->analytics ) )->register_hooks();
 
 		// Admin interface, dashboard widget, and Posts/Pages Views column.
 		if ( is_admin() ) {
@@ -120,11 +122,16 @@ final class Plugin {
 			'respect_dnt'              => 1,
 			'track_outbound'           => 1,
 			'track_downloads'          => 1,
+			'track_contacts'           => 1,
+			'track_forms'              => 1,
+			'track_spa'                => 1,
 			'track_404'                => 1,
 			'track_search'             => 1,
 			'track_scroll_engagement'  => 1,
 			'excluded_roles'           => array( 'administrator' ),
+			'viewer_roles'             => array(),
 			'excluded_paths'           => '',
+			'excluded_ips'             => '',
 			'retention_days'           => 365,
 			'show_posts_column'        => 1,
 			'show_dashboard_widget'    => 1,
@@ -146,6 +153,10 @@ final class Plugin {
 		if ( $retention_days > 0 ) {
 			$this->analytics->prune_older_than( $retention_days );
 			$this->events->prune_older_than( $retention_days );
+			global $wpdb;
+			$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( max( 7, $retention_days ) * DAY_IN_SECONDS ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scheduled retention cleanup.
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE created_at < %s', $this->analytics->bot_hits_table(), $cutoff ) );
 		}
 
 		do_action( 'kmbk_metric_engine_after_daily_maintenance' );

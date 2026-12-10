@@ -1,6 +1,6 @@
 <?php
 /**
- * Cookieless Privacy Engine & Traffic Classifier for KMBK Metric Engine.
+ * Cookieless Privacy Engine, Bot Classifier & Traffic Channel Classifier.
  *
  * Generates daily-rotating salted hashes without cookies or stored IP addresses.
  *
@@ -94,6 +94,111 @@ class PrivacyEngine {
 	}
 
 	/**
+	 * Check whether an IP matches the configured Excluded IPs / CIDR rules.
+	 */
+	public function is_ip_excluded( string $ip ): bool {
+		if ( '' === $ip ) {
+			return false;
+		}
+		$settings = kmbk_metric_engine()->get_settings();
+		$raw      = trim( (string) ( $settings['excluded_ips'] ?? '' ) );
+		if ( '' === $raw ) {
+			return false;
+		}
+
+		$lines = preg_split( '/\r\n|\r|\n/', $raw );
+		if ( ! is_array( $lines ) ) {
+			return false;
+		}
+
+		foreach ( $lines as $rule ) {
+			$rule = trim( $rule );
+			if ( '' === $rule || 0 === strpos( $rule, '#' ) ) {
+				continue;
+			}
+			if ( $rule === $ip ) {
+				return true;
+			}
+			if ( false !== strpos( $rule, '/' ) && $this->ip_in_cidr( $ip, $rule ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Match an IPv4 address against a CIDR block (e.g. 192.168.1.0/24).
+	 */
+	private function ip_in_cidr( string $ip, string $cidr ): bool {
+		$parts = explode( '/', $cidr, 2 );
+		if ( 2 !== count( $parts ) ) {
+			return false;
+		}
+		$subnet = trim( $parts[0] );
+		$bits   = (int) $parts[1];
+		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) || ! filter_var( $subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+			return false;
+		}
+		if ( $bits < 0 || $bits > 32 ) {
+			return false;
+		}
+		$ip_long     = ip2long( $ip );
+		$subnet_long = ip2long( $subnet );
+		if ( false === $ip_long || false === $subnet_long ) {
+			return false;
+		}
+		$mask = 0 === $bits ? 0 : ( -1 << ( 32 - $bits ) );
+		return ( $ip_long & $mask ) === ( $subnet_long & $mask );
+	}
+
+	/**
+	 * Verify that incoming beacon requests originate from this site's host.
+	 */
+	public function is_same_site_origin(): bool {
+		$site_host = strtolower( (string) preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+		if ( '' === $site_host ) {
+			return true;
+		}
+
+		$origin  = isset( $_SERVER['HTTP_ORIGIN'] ) ? trim( sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ) ) : '';
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? trim( sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) ) : '';
+
+		if ( '' !== $origin && 'null' !== strtolower( $origin ) ) {
+			$o_host = strtolower( (string) preg_replace( '/^www\./', '', (string) wp_parse_url( $origin, PHP_URL_HOST ) ) );
+			return $o_host === $site_host;
+		}
+
+		if ( '' !== $referer ) {
+			$r_host = strtolower( (string) preg_replace( '/^www\./', '', (string) wp_parse_url( $referer, PHP_URL_HOST ) ) );
+			return $r_host === $site_host;
+		}
+
+		// Allow same-origin requests where privacy proxies strip both headers unless strict mode is filtered on.
+		return (bool) apply_filters( 'kmbk_metric_engine_allow_missing_origin', true );
+	}
+
+	/**
+	 * Determine whether the current user can view the analytics dashboard & stats API.
+	 */
+	public function can_view_dashboard(): bool {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		if ( is_user_logged_in() ) {
+			$settings     = kmbk_metric_engine()->get_settings();
+			$viewer_roles = is_array( $settings['viewer_roles'] ?? null ) ? $settings['viewer_roles'] : array();
+			$user         = wp_get_current_user();
+			foreach ( $user->roles as $role ) {
+				if ( in_array( $role, $viewer_roles, true ) ) {
+					return true;
+				}
+			}
+		}
+		return (bool) apply_filters( 'kmbk_metric_engine_can_view_stats', false );
+	}
+
+	/**
 	 * Extract sanitized User-Agent header.
 	 */
 	public function get_user_agent(): string {
@@ -134,16 +239,81 @@ class PrivacyEngine {
 	}
 
 	/**
+	 * Identify known AI crawlers, search bots, social previews, and uptime monitors.
+	 *
+	 * @return array{name: string, category: string}|null
+	 */
+	public function detect_bot_details( string $user_agent ): ?array {
+		$ua = trim( $user_agent );
+		if ( '' === $ua ) {
+			return array( 'name' => 'Empty User-Agent', 'category' => 'crawler' );
+		}
+
+		$signatures = array(
+			// AI Crawlers & Assistants.
+			'GPTBot'              => array( 'GPTBot', 'ai' ),
+			'OAI-SearchBot'       => array( 'OAI-SearchBot', 'ai' ),
+			'ChatGPT-User'        => array( 'ChatGPT-User', 'ai' ),
+			'ClaudeBot'           => array( 'ClaudeBot', 'ai' ),
+			'Claude-Web'          => array( 'Claude-Web', 'ai' ),
+			'anthropic-ai'        => array( 'Anthropic AI', 'ai' ),
+			'PerplexityBot'       => array( 'PerplexityBot', 'ai' ),
+			'Google-Extended'     => array( 'Google-Extended', 'ai' ),
+			'Applebot-Extended'   => array( 'Applebot-Extended', 'ai' ),
+			'Bytespider'          => array( 'Bytespider', 'ai' ),
+			'CCBot'               => array( 'CommonCrawl (CCBot)', 'ai' ),
+			'Meta-ExternalAgent'  => array( 'Meta AI', 'ai' ),
+			'Amazonbot'           => array( 'Amazonbot', 'ai' ),
+			// Search Engine Crawlers.
+			'Googlebot'           => array( 'Googlebot', 'search' ),
+			'bingbot'             => array( 'Bingbot', 'search' ),
+			'DuckDuckBot'         => array( 'DuckDuckBot', 'search' ),
+			'Applebot'            => array( 'Applebot', 'search' ),
+			'YandexBot'           => array( 'YandexBot', 'search' ),
+			'Baiduspider'         => array( 'Baiduspider', 'search' ),
+			'Slurp'               => array( 'Yahoo Slurp', 'search' ),
+			'AhrefsBot'           => array( 'AhrefsBot', 'seo' ),
+			'SemrushBot'          => array( 'SemrushBot', 'seo' ),
+			'MJ12bot'             => array( 'Majestic Bot', 'seo' ),
+			'DotBot'              => array( 'DotBot', 'seo' ),
+			// Social Link Previews.
+			'facebookexternalhit' => array( 'Facebook Preview', 'social' ),
+			'Twitterbot'          => array( 'X / Twitterbot', 'social' ),
+			'LinkedInBot'         => array( 'LinkedInBot', 'social' ),
+			'Discordbot'          => array( 'Discordbot', 'social' ),
+			'Slackbot'            => array( 'Slackbot', 'social' ),
+			'WhatsApp'            => array( 'WhatsApp Preview', 'social' ),
+			'TelegramBot'         => array( 'TelegramBot', 'social' ),
+			// Uptime & Performance Monitors.
+			'UptimeRobot'         => array( 'UptimeRobot', 'monitor' ),
+			'Pingdom'             => array( 'Pingdom', 'monitor' ),
+			'Lighthouse'          => array( 'Google Lighthouse', 'monitor' ),
+			'PageSpeed'           => array( 'PageSpeed Insights', 'monitor' ),
+			'GTmetrix'            => array( 'GTmetrix', 'monitor' ),
+		);
+
+		foreach ( $signatures as $needle => $info ) {
+			if ( false !== stripos( $ua, $needle ) ) {
+				return array(
+					'name'     => $info[0],
+					'category' => $info[1],
+				);
+			}
+		}
+
+		$generic = '/bot|crawl|spider|slurp|mediapartners|bingpreview|facebot|petalbot|headlesschrome|phantomjs|puppeteer|playwright|selenium|webdriver|curl\/|wget\/|python-requests|python-urllib|go-http-client|java\/|okhttp|axios\/|node-fetch|libwww-perl|statuscake|site24x7|wordpress\//i';
+		if ( 1 === preg_match( $generic, $ua ) ) {
+			return array( 'name' => 'Other Bot / Script', 'category' => 'crawler' );
+		}
+
+		return null;
+	}
+
+	/**
 	 * Detect known crawlers, scrapers, bots, and uptime monitors.
 	 */
 	public function is_bot( string $user_agent ): bool {
-		if ( '' === trim( $user_agent ) ) {
-			return true;
-		}
-
-		$pattern = '/bot|crawl|spider|slurp|mediapartners|bingpreview|facebookexternalhit|facebot|twitterbot|linkedinbot|whatsapp|telegrambot|discordbot|slackbot|applebot|duckduckbot|baiduspider|yandex|ahrefs|semrush|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|anthropic|ccbot|headlesschrome|phantomjs|puppeteer|playwright|selenium|webdriver|curl\/|wget\/|python-requests|python-urllib|go-http-client|java\/|okhttp|axios\/|node-fetch|libwww-perl|uptimerobot|pingdom|statuscake|site24x7|gtmetrix|lighthouse|pagespeed|wordpress\//i';
-
-		return 1 === preg_match( $pattern, $user_agent );
+		return null !== $this->detect_bot_details( $user_agent );
 	}
 
 	/**
@@ -160,6 +330,10 @@ class PrivacyEngine {
 		}
 
 		if ( ! empty( $settings['respect_dnt'] ) && $this->has_opt_out_header() ) {
+			return false;
+		}
+
+		if ( $this->is_ip_excluded( $this->get_request_ip() ) ) {
 			return false;
 		}
 
@@ -225,7 +399,7 @@ class PrivacyEngine {
 	}
 
 	/**
-	 * Classify acquisition channel: paid, organic, social, email, referral, or direct.
+	 * Classify acquisition channel: ai, paid, organic, social, email, referral, or direct.
 	 */
 	public function classify_channel( string $referrer_domain, string $utm_medium = '', string $utm_source = '' ): string {
 		$medium = strtolower( trim( $utm_medium ) );
@@ -242,6 +416,9 @@ class PrivacyEngine {
 			if ( preg_match( '/social|smm|twitter|facebook|linkedin|instagram|tiktok|youtube|reddit/', $medium ) ) {
 				return 'social';
 			}
+			if ( preg_match( '/\bai\b|llm|chatgpt|perplexity/', $medium ) ) {
+				return 'ai';
+			}
 			if ( preg_match( '/organic|seo|search/', $medium ) ) {
 				return 'organic';
 			}
@@ -252,7 +429,13 @@ class PrivacyEngine {
 			return 'direct';
 		}
 
-		if ( preg_match( '/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|search\.brave|kagi|perplexity|chatgpt)\./', $check ) || in_array( $check, array( 'google', 'bing', 'duckduckgo', 'yahoo', 'perplexity' ), true ) ) {
+		// Dedicated AI Referral / Assistant channel.
+		if ( preg_match( '/(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com|you\.com|phind\.com|poe\.com|meta\.ai)$/', $check )
+			|| in_array( $check, array( 'chatgpt', 'perplexity', 'claude', 'gemini', 'copilot' ), true ) ) {
+			return 'ai';
+		}
+
+		if ( preg_match( '/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|search\.brave|kagi)\./', $check ) || in_array( $check, array( 'google', 'bing', 'duckduckgo', 'yahoo', 'ecosia' ), true ) ) {
 			return 'organic';
 		}
 

@@ -18,6 +18,8 @@
 		metric: 'visitors',
 		compare: true,
 		filters: {},
+		searchPages: '',
+		searchRefs: '',
 		data: null
 	};
 
@@ -92,7 +94,7 @@
 		if (labelEl && state.data.range) {
 			labelEl.textContent = state.data.range.label || '';
 		}
-		// Notify Pro extensions (e.g., CSV export button) of active state.
+		// Notify Pro extensions (e.g., CSV export button, Geo Map) of active state.
 		window.dispatchEvent(new CustomEvent('kmbk-metric-engine:statsLoaded', { detail: { state: state, data: state.data } }));
 	}
 
@@ -150,10 +152,19 @@
 
 		var series = state.data.timeseries || [];
 		var prevSeries = state.data.prev_series || [];
+		var annotations = state.data.annotations || [];
 		if (!series.length) {
 			wrap.innerHTML = '<div class="kmbkmt-loading">No data recorded in this date range yet. Visit your site while logged out to record a pageview.</div>';
 			return;
 		}
+
+		// Map annotations by YYYY-MM-DD date.
+		var annByDate = {};
+		annotations.forEach(function (a) {
+			var dkey = String(a.note_date || '').slice(0, 10);
+			if (!annByDate[dkey]) annByDate[dkey] = [];
+			annByDate[dkey].push(a);
+		});
 
 		var metric = state.metric;
 		var values = series.map(function (pt) { return Number(pt[metric] || 0); });
@@ -163,7 +174,6 @@
 		if (state.compare && prevVals.length) {
 			maxVal = Math.max(maxVal, Math.max.apply(null, prevVals));
 		}
-		// Nice ceiling
 		var niceMax = maxVal <= 5 ? Math.ceil(maxVal) : Math.ceil(maxVal * 1.15);
 
 		var W = 920;
@@ -205,7 +215,17 @@
 			}
 		}
 
-		// X axis labels (max ~7 evenly spaced)
+		// Annotation markers along matching buckets.
+		var annSvg = '';
+		series.forEach(function (pt, idx) {
+			var dkey = String(pt.bucket || '').slice(0, 10);
+			if (annByDate[dkey] && (pt.bucket.length <= 10 || pt.bucket.slice(11, 16) === '00:00')) {
+				var ax = xFor(idx);
+				annSvg += '<line x1="' + ax.toFixed(1) + '" y1="' + padT + '" x2="' + ax.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" />';
+				annSvg += '<circle cx="' + ax.toFixed(1) + '" cy="' + (padT + 4) + '" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5" />';
+			}
+		});
+
 		var xLabelsSvg = '';
 		var labelStep = Math.max(1, Math.ceil(count / 7));
 		for (var i = 0; i < count; i += labelStep) {
@@ -213,7 +233,6 @@
 			xLabelsSvg += '<text x="' + xFor(i).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="11" fill="#64748b">' + esc(lbl) + '</text>';
 		}
 
-		// Invisible hover hit-targets
 		var hoverRects = '';
 		var sliceW = count > 1 ? plotW / (count - 1) : plotW;
 		for (var j = 0; j < count; j++) {
@@ -223,23 +242,41 @@
 			hoverRects += '<rect class="kmbkmt-hit" data-idx="' + j + '" x="' + Math.max(padL, cx - sliceW / 2).toFixed(1) + '" y="' + padT + '" width="' + sliceW.toFixed(1) + '" height="' + plotH + '" fill="transparent" />';
 		}
 
+		// Annotations bar beneath the chart.
+		var annBar = '';
+		if (annotations.length || cfg.canManage) {
+			annBar += '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #f1f5f9;font-size:12px;">';
+			annBar += '<strong style="color:#475569;">Notes:</strong>';
+			annotations.forEach(function (a) {
+				annBar += '<span style="background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;">' +
+					'<span>' + esc(a.note_date) + ' · ' + esc(a.title) + '</span>' +
+					(cfg.canManage ? '<button type="button" data-del-ann="' + esc(a.id) + '" style="background:none;border:0;color:#92400e;cursor:pointer;padding:0 2px;font-weight:700;" title="Delete note">&times;</button>' : '') +
+					'</span>';
+			});
+			if (cfg.canManage) {
+				annBar += '<button type="button" id="kmbkmt-add-ann-btn" class="button button-small" style="margin-left:auto;">+ Add Chart Note</button>';
+			}
+			annBar += '</div>';
+		}
+
 		wrap.innerHTML =
 			'<div class="kmbkmt-svg-wrap">' +
 			'<svg viewBox="0 0 ' + W + ' ' + H + '" class="kmbkmt-svg-chart" role="img" aria-label="Traffic trend chart">' +
-			'<defs><linearGradient id="mcftAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
+			'<defs><linearGradient id="kmbkmtAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
 			'<stop offset="0%" stop-color="#4f46e5" stop-opacity="0.22" />' +
 			'<stop offset="100%" stop-color="#4f46e5" stop-opacity="0.01" />' +
 			'</linearGradient></defs>' +
 			gridSvg +
-			'<path d="' + areaPath + '" fill="url(#mcftAreaGrad)" />' +
+			'<path d="' + areaPath + '" fill="url(#kmbkmtAreaGrad)" />' +
 			prevPathSvg +
+			annSvg +
 			'<path d="' + linePath + '" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />' +
 			'<line id="kmbkmt-crosshair" x1="0" y1="' + padT + '" x2="0" y2="' + (padT + plotH) + '" stroke="#4f46e5" stroke-opacity="0.35" stroke-width="1" style="display:none" />' +
 			hoverRects +
 			xLabelsSvg +
 			'</svg>' +
 			'<div id="kmbkmt-tooltip" class="kmbkmt-tooltip" hidden></div>' +
-			'</div>';
+			'</div>' + annBar;
 
 		var tooltip = document.getElementById('kmbkmt-tooltip');
 		var crosshair = document.getElementById('kmbkmt-crosshair');
@@ -263,6 +300,12 @@
 						var pVal = metric === 'avg_engagement' ? fmtTime(prevPt[metric]) : fmtNum(prevPt[metric]);
 						html += '<div class="kmbkmt-tt-row"><span class="kmbkmt-tt-dot" style="background:#94a3b8"></span> Previous (' + esc(prevPt.bucket) + '): <strong>' + esc(pVal) + '</strong></div>';
 					}
+					var dkey = String(pt.bucket || '').slice(0, 10);
+					if (annByDate[dkey]) {
+						annByDate[dkey].forEach(function (a) {
+							html += '<div class="kmbkmt-tt-row" style="color:#b45309;margin-top:4px;">&#9733; ' + esc(a.title) + '</div>';
+						});
+					}
 					tooltip.innerHTML = html;
 					tooltip.hidden = false;
 					var leftPct = (cx / W) * 100;
@@ -279,8 +322,8 @@
 
 	function formatBucketShort(bucket) {
 		if (!bucket) return '';
-		if (bucket.length > 10) return bucket.slice(11, 16); // HH:00
-		return bucket.slice(5); // MM-DD
+		if (bucket.length > 10) return bucket.slice(11, 16);
+		return bucket.slice(5);
 	}
 
 	function renderBarList(items, opts) {
@@ -314,7 +357,7 @@
 		return html;
 	}
 
-	function renderDonut(items, emptyText) {
+	function renderDonut(items, emptyText, filterKey) {
 		if (!items || !items.length) {
 			return '<p class="kmbkmt-empty">' + esc(emptyText || 'No data yet.') + '</p>';
 		}
@@ -327,7 +370,7 @@
 		var segs = '';
 		var legend = '<div class="kmbkmt-donut-legend">';
 
-		items.slice(0, 6).forEach(function (item, idx) {
+		items.slice(0, 7).forEach(function (item, idx) {
 			var val = Number(item.visitors || 0);
 			var share = val / total;
 			var len = share * C;
@@ -337,7 +380,9 @@
 				'stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 70 70)" />';
 			offset += len;
 
-			legend += '<div class="kmbkmt-legend-row">' +
+			var clickable = filterKey && item.key;
+			legend += '<div class="kmbkmt-legend-row' + (clickable ? ' is-clickable' : '') + '"' +
+				(clickable ? ' data-filter-key="' + esc(filterKey) + '" data-filter-val="' + esc(item.key) + '" style="cursor:pointer;"' : '') + '>' +
 				'<span class="kmbkmt-tt-dot" style="background:' + color + '"></span>' +
 				'<span class="kmbkmt-legend-name">' + esc(item.label) + '</span>' +
 				'<strong>' + Math.round(share * 100) + '%</strong>' +
@@ -361,13 +406,36 @@
 			'</div></div>' + bodyHtml + '</div>';
 	}
 
+	function renderUtmBuilderCard() {
+		var baseUrl = cfg.siteUrl || window.location.origin + '/';
+		return '<div class="kmbkmt-card">' +
+			'<div class="kmbkmt-card-head"><div><h3>UTM Campaign URL Builder</h3><span class="kmbkmt-muted">Build &amp; copy clean campaign links tracked automatically in Acquisition &amp; UTM</span></div></div>' +
+			'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;">' +
+			'<input type="url" id="kmbkmt-utm-url" value="' + esc(baseUrl) + '" placeholder="Target URL" />' +
+			'<input type="text" id="kmbkmt-utm-source" placeholder="utm_source (e.g. newsletter)" />' +
+			'<input type="text" id="kmbkmt-utm-medium" placeholder="utm_medium (e.g. email)" />' +
+			'<input type="text" id="kmbkmt-utm-campaign" placeholder="utm_campaign (e.g. spring_launch)" />' +
+			'<input type="text" id="kmbkmt-utm-content" placeholder="utm_content (optional)" />' +
+			'</div>' +
+			'<div style="display:flex;gap:8px;align-items:center;">' +
+			'<input type="text" id="kmbkmt-utm-output" readonly class="widefat code" value="' + esc(baseUrl) + '" />' +
+			'<button type="button" id="kmbkmt-utm-copy" class="button button-primary">Copy Link</button>' +
+			'</div></div>';
+	}
+
 	function renderTabPanels() {
 		var container = document.getElementById('kmbkmt-tab-panels');
 		if (!container || !state.data) return;
 		var d = state.data;
 
 		if (state.tab === 'content') {
-			var pagesTable = renderPagesDetailTable(d.pages || []);
+			var filteredPages = (d.pages || []).filter(function (p) {
+				if (!state.searchPages) return true;
+				var q = state.searchPages.toLowerCase();
+				return (p.url_path || '').toLowerCase().indexOf(q) !== -1 || (p.page_title || '').toLowerCase().indexOf(q) !== -1;
+			});
+			var searchInput = '<div style="margin-bottom:10px;"><input type="search" id="kmbkmt-page-search" value="' + esc(state.searchPages) + '" placeholder="Filter pages by URL or title..." style="width:260px;" /></div>';
+			var pagesTable = searchInput + renderPagesDetailTable(filteredPages);
 			var authorsTable = renderBarList(d.authors || [], {
 				labelKey: 'author_name',
 				valKey: 'pageviews',
@@ -382,6 +450,20 @@
 				subFn: function (e) { return e.visitors + ' visitors'; },
 				empty: 'No landing pages recorded yet.'
 			});
+			var exitsList = renderBarList(d.exits || [], {
+				labelKey: 'url_path',
+				valKey: 'exits',
+				filterKey: 'page',
+				filterValKey: 'url_path',
+				subFn: function (e) { return e.visitors + ' visitors'; },
+				empty: 'No exit pages recorded yet.'
+			});
+			var categoriesList = renderBarList(d.categories || [], {
+				labelKey: 'label',
+				valKey: 'pageviews',
+				subFn: function (c) { return c.visitors + ' visitors'; },
+				empty: 'No categorized post views recorded yet.'
+			});
 			var notFoundList = renderBarList(d.not_found || [], {
 				labelKey: 'url_path',
 				valKey: 'hits',
@@ -393,21 +475,29 @@
 				card('Page Performance Breakdown', 'Click any path to filter the entire dashboard', pagesTable) +
 				'<div class="kmbkmt-grid-2">' +
 				card('Top Entry (Landing) Pages', 'First page visited in each session', entriesList) +
-				card('Top Authors', 'Ranked by singular post views', authorsTable) +
+				card('Top Exit Pages', 'Last page visited before leaving', exitsList) +
 				'</div>' +
-				'<div class="kmbkmt-grid-2">' +
+				'<div class="kmbkmt-grid-3">' +
+				card('Top Categories', 'WordPress post categories by pageviews', categoriesList) +
+				card('Top Authors', 'Ranked by singular post views', authorsTable) +
 				card('Content by Post Type', 'Distribution across posts, pages & CPTs', renderBarList(d.post_types || [], { valKey: 'pageviews', empty: 'No post types recorded yet.' })) +
-				card('404 Error Pages', 'Broken links visitors hit', notFoundList) +
-				'</div>';
+				'</div>' +
+				card('404 Error Pages', 'Broken links visitors hit', notFoundList);
 			return;
 		}
 
 		if (state.tab === 'acquisition') {
 			var u = d.utm || {};
+			var filteredRefs = (d.referrers || []).filter(function (r) {
+				if (!state.searchRefs) return true;
+				return (r.label || '').toLowerCase().indexOf(state.searchRefs.toLowerCase()) !== -1;
+			});
+			var refSearch = '<div style="margin-bottom:10px;"><input type="search" id="kmbkmt-ref-search" value="' + esc(state.searchRefs) + '" placeholder="Search referring domains..." style="width:240px;" /></div>';
+
 			container.innerHTML =
 				'<div class="kmbkmt-grid-2">' +
-				card('Acquisition Channels', 'Click a channel below to drill down', renderDonut(d.channels || [], 'No channel data yet.')) +
-				card('Top Referring Domains', 'Click any referrer to filter', renderBarList(d.referrers || [], { filterKey: 'referrer', filterValKey: 'key', subFn: function (r) { return r.channel + ' · ' + r.pageviews + ' views'; } })) +
+				card('Acquisition Channels', 'Click any channel (including AI Search) to drill down', renderDonut(d.channels || [], 'No channel data yet.', 'channel')) +
+				card('Top Referring Domains', 'Click any referrer to filter', refSearch + renderBarList(filteredRefs, { filterKey: 'referrer', filterValKey: 'key', subFn: function (r) { return r.channel + ' · ' + r.pageviews + ' views'; } })) +
 				'</div>' +
 				'<div class="kmbkmt-grid-3">' +
 				card('UTM Campaigns', 'utm_campaign parameter', renderBarList(u.campaign || [], { filterKey: 'utm_campaign', filterValKey: 'key', empty: 'No utm_campaign traffic yet.' })) +
@@ -417,7 +507,8 @@
 				'<div class="kmbkmt-grid-2">' +
 				card('UTM Terms', 'utm_term parameter', renderBarList(u.term || [], { empty: 'No utm_term traffic yet.' })) +
 				card('UTM Content', 'utm_content parameter', renderBarList(u.content || [], { empty: 'No utm_content traffic yet.' })) +
-				'</div>';
+				'</div>' +
+				renderUtmBuilderCard();
 			return;
 		}
 
@@ -425,12 +516,16 @@
 			var ev = d.events || {};
 			container.innerHTML =
 				'<div class="kmbkmt-grid-2">' +
+				card('Form Submissions', 'Zero-code tracked forms (HTML, CF7, WPForms, Gravity, Fluent, Page Engine)', renderBarList(ev.forms || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.unique_visitors + ' visitors'; }, empty: 'No form submissions recorded yet.' })) +
+				card('Email & Phone Clicks', 'Tracked mailto: and tel: link clicks', renderBarList(ev.contacts || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.event_name + ' · ' + e.unique_visitors + ' visitors'; }, empty: 'No email or phone clicks recorded yet.' })) +
+				'</div>' +
+				'<div class="kmbkmt-grid-2">' +
 				card('Outbound Link Clicks', 'External destinations clicked by visitors', renderBarList(ev.outbound || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.unique_visitors + ' visitors'; }, empty: 'No outbound clicks recorded yet.' })) +
 				card('File Downloads', 'Tracked downloads (.pdf, .zip, .csv, etc.)', renderBarList(ev.downloads || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.unique_visitors + ' visitors'; }, empty: 'No file downloads recorded yet.' })) +
 				'</div>' +
 				'<div class="kmbkmt-grid-2">' +
 				card('Internal Site Searches', 'What visitors searched for on your site', renderBarList(ev.searches || [], { labelKey: 'event_label', valKey: 'total_count', subFn: function (e) { return e.unique_visitors + ' visitors'; }, empty: 'No internal searches recorded yet.' })) +
-				card('Custom JS Events', 'Triggered via window.kmbkMetricEngine.track()', renderBarList(ev.custom || [], { labelKey: 'event_name', valKey: 'total_count', subFn: function (e) { return (e.event_label || '') + (e.total_value > 0 ? ' · $' + e.total_value : ''); }, empty: 'No custom events recorded yet. Call window.kmbkMetricEngine.track("event_name") in JS.' })) +
+				card('Custom & CTA Click Events', 'Triggered via data-kmbk-track or window.kmbkMetricEngine.track()', renderBarList(ev.custom || [], { labelKey: 'event_name', valKey: 'total_count', subFn: function (e) { return (e.event_label || '') + (e.total_value > 0 ? ' · $' + e.total_value : ''); }, empty: 'No custom events recorded yet.' })) +
 				'</div>';
 			return;
 		}
@@ -452,14 +547,14 @@
 			})) +
 			'</div>' +
 			'<div class="kmbkmt-grid-3">' +
-			card('Channels', 'Acquisition mix', renderDonut(d.channels || [], 'No channel data yet.')) +
-			card('Devices', 'Desktop vs Mobile vs Tablet', renderDonut(d.devices || [], 'No device data yet.')) +
+			card('Channels (incl. AI Search)', 'Click to filter', renderDonut(d.channels || [], 'No channel data yet.', 'channel')) +
+			card('Devices', 'Click to filter', renderDonut(d.devices || [], 'No device data yet.', 'device')) +
 			card('Browsers', 'Top browsers', renderBarList(d.browsers || [], { subFn: function (b) { return b.pageviews + ' views'; } })) +
 			'</div>' +
 			'<div class="kmbkmt-grid-3">' +
 			card('Operating Systems', 'Visitor platforms', renderBarList(d.os || [], { subFn: function (o) { return o.pageviews + ' views'; } })) +
 			card('Screen Widths', 'Viewport distribution', renderBarList(d.screens || [], { empty: 'No viewport buckets yet.' })) +
-			card('Countries (Edge Headers)', 'Populated automatically behind Cloudflare / GeoIP', renderBarList(d.countries || [], { empty: 'No country headers detected (Cloudflare / GeoIP optional).' })) +
+			card('Countries (Click to Filter)', 'Populated automatically behind Cloudflare / GeoIP', renderBarList(d.countries || [], { filterKey: 'country', filterValKey: 'key', empty: 'No country headers detected (Cloudflare / GeoIP optional).' })) +
 			'</div>';
 	}
 
@@ -471,14 +566,32 @@
 				'<td class="kmbkmt-num"><strong>' + esc(fmtNum(p.pageviews)) + '</strong></td>' +
 				'<td class="kmbkmt-num">' + esc(fmtNum(p.visitors)) + '</td>' +
 				'<td class="kmbkmt-num">' + esc(fmtNum(p.entries)) + '</td>' +
+				'<td class="kmbkmt-num">' + Number(p.bounce_rate || 0).toFixed(1) + '%</td>' +
 				'<td class="kmbkmt-num">' + esc(fmtTime(p.avg_engagement)) + '</td>' +
 				'<td class="kmbkmt-num">' + Math.round(Number(p.avg_scroll || 0)) + '%</td>' +
 				'</tr>';
 		}).join('');
 		return '<table class="widefat striped kmbkmt-table"><thead><tr>' +
 			'<th>Page</th><th class="kmbkmt-num">Pageviews</th><th class="kmbkmt-num">Visitors</th>' +
-			'<th class="kmbkmt-num">Entries</th><th class="kmbkmt-num">Avg. Time</th><th class="kmbkmt-num">Avg. Scroll</th>' +
+			'<th class="kmbkmt-num">Entries</th><th class="kmbkmt-num">Bounce %</th><th class="kmbkmt-num">Avg. Time</th><th class="kmbkmt-num">Avg. Scroll</th>' +
 			'</tr></thead><tbody>' + rows + '</tbody></table>';
+	}
+
+	function updateUtmPreview() {
+		var uEl = document.getElementById('kmbkmt-utm-url');
+		var out = document.getElementById('kmbkmt-utm-output');
+		if (!uEl || !out) return;
+		try {
+			var built = new URL(uEl.value || cfg.siteUrl || window.location.origin);
+			['source', 'medium', 'campaign', 'content'].forEach(function (k) {
+				var el = document.getElementById('kmbkmt-utm-' + k);
+				var v = el ? el.value.trim() : '';
+				if (v) built.searchParams.set('utm_' + k, v);
+			});
+			out.value = built.toString();
+		} catch (err) {
+			out.value = uEl.value || '';
+		}
 	}
 
 	// Event Listeners
@@ -522,7 +635,62 @@
 		});
 	});
 
+	app.addEventListener('input', function (e) {
+		if (!e.target) return;
+		if (e.target.id === 'kmbkmt-page-search') {
+			state.searchPages = e.target.value;
+			renderTabPanels();
+			var ps = document.getElementById('kmbkmt-page-search');
+			if (ps) { ps.focus(); ps.setSelectionRange(ps.value.length, ps.value.length); }
+		} else if (e.target.id === 'kmbkmt-ref-search') {
+			state.searchRefs = e.target.value;
+			renderTabPanels();
+			var rs = document.getElementById('kmbkmt-ref-search');
+			if (rs) { rs.focus(); rs.setSelectionRange(rs.value.length, rs.value.length); }
+		} else if (e.target.id && e.target.id.indexOf('kmbkmt-utm-') === 0) {
+			updateUtmPreview();
+		}
+	});
+
 	app.addEventListener('click', function (e) {
+		if (e.target && e.target.id === 'kmbkmt-utm-copy') {
+			var out = document.getElementById('kmbkmt-utm-output');
+			if (out && out.value) {
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(out.value);
+				} else {
+					out.select();
+					document.execCommand('copy');
+				}
+				e.target.textContent = 'Copied!';
+				setTimeout(function () { e.target.textContent = 'Copy Link'; }, 1500);
+			}
+			return;
+		}
+		if (e.target && e.target.id === 'kmbkmt-add-ann-btn' && cfg.annotationsUrl) {
+			var title = window.prompt('Chart annotation title (e.g. "Launched v1.1" or "Sent newsletter"):');
+			if (!title || !title.trim()) return;
+			var defDate = (state.data && state.data.range && state.data.range.local_end) ? state.data.range.local_end : new Date().toISOString().slice(0, 10);
+			var noteDate = window.prompt('Date (YYYY-MM-DD):', defDate);
+			if (!noteDate) return;
+			fetch(cfg.annotationsUrl, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+				credentials: 'same-origin',
+				body: JSON.stringify({ note_date: noteDate.trim(), title: title.trim() })
+			}).then(function () { fetchStats(); });
+			return;
+		}
+		var delAnn = e.target.closest ? e.target.closest('[data-del-ann]') : null;
+		if (delAnn && cfg.annotationsUrl) {
+			var annId = delAnn.getAttribute('data-del-ann');
+			fetch(cfg.annotationsUrl + '/' + encodeURIComponent(annId), {
+				method: 'DELETE',
+				headers: { 'X-WP-Nonce': cfg.nonce },
+				credentials: 'same-origin'
+			}).then(function () { fetchStats(); });
+			return;
+		}
 		var clearBtn = e.target.closest ? e.target.closest('[data-clear-filter]') : null;
 		if (clearBtn) {
 			delete state.filters[clearBtn.getAttribute('data-clear-filter')];
@@ -542,6 +710,14 @@
 				state.filters[fk] = fv;
 				fetchStats();
 			}
+		}
+	});
+
+	// Allow Pro extensions (like Geo Map) to apply a filter programmatically.
+	window.addEventListener('kmbk-metric-engine:setFilter', function (e) {
+		if (e.detail && e.detail.key) {
+			state.filters[e.detail.key] = e.detail.value || '';
+			fetchStats();
 		}
 	});
 

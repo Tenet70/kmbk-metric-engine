@@ -25,6 +25,8 @@ final class Schema {
 		$daily_stats = $wpdb->prefix . 'kmbkmt_daily_stats';
 		$events      = $wpdb->prefix . 'kmbkmt_events';
 		$goals       = $wpdb->prefix . 'kmbkmt_goals';
+		$annotations = $wpdb->prefix . 'kmbkmt_annotations';
+		$bot_hits    = $wpdb->prefix . 'kmbkmt_bot_hits';
 
 		$sql_pageviews = "CREATE TABLE {$pageviews} (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -59,7 +61,8 @@ final class Schema {
 			KEY idx_created_path (created_at, url_path(120)),
 			KEY idx_created_referrer (created_at, referrer_domain(100)),
 			KEY idx_post_created (post_id, created_at),
-			KEY idx_created_channel (created_at, channel)
+			KEY idx_created_channel (created_at, channel),
+			KEY idx_created_country (created_at, country_code)
 		) {$charset};";
 
 		$sql_daily = "CREATE TABLE {$daily_stats} (
@@ -108,9 +111,34 @@ final class Schema {
 			UNIQUE KEY uniq_slug (slug)
 		) {$charset};";
 
+		$sql_annotations = "CREATE TABLE {$annotations} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			note_date DATE NOT NULL,
+			title VARCHAR(160) NOT NULL,
+			description TEXT NULL,
+			created_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			created_at DATETIME NOT NULL,
+			PRIMARY KEY (id),
+			KEY idx_note_date (note_date)
+		) {$charset};";
+
+		$sql_bots = "CREATE TABLE {$bot_hits} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			bot_name VARCHAR(80) NOT NULL,
+			bot_category VARCHAR(32) NOT NULL DEFAULT 'crawler',
+			url_path VARCHAR(500) NOT NULL DEFAULT '/',
+			user_agent VARCHAR(255) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL,
+			PRIMARY KEY (id),
+			KEY idx_bot_created (created_at, bot_category),
+			KEY idx_bot_name (bot_name, created_at)
+		) {$charset};";
+
 		dbDelta( $sql_pageviews );
 		dbDelta( $sql_daily );
 		dbDelta( $sql_events );
 		dbDelta( $sql_goals );
+		dbDelta( $sql_annotations );
+		dbDelta( $sql_bots );
 	}
 }

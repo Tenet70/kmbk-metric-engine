@@ -33,10 +33,12 @@ class AdminMenu {
 	}
 
 	public function register_menus(): void {
+		$view_cap = kmbk_metric_engine()->privacy->can_view_dashboard() ? 'read' : 'manage_options';
+
 		add_menu_page(
 			__( 'KMBK Metric Engine Analytics', 'kmbk-metric-engine' ),
 			__( 'KMBK Metric Engine', 'kmbk-metric-engine' ),
-			'manage_options',
+			$view_cap,
 			'kmbk-metric-engine',
 			array( $this->dashboard, 'render' ),
 			'dashicons-chart-area',
@@ -47,7 +49,7 @@ class AdminMenu {
 			'kmbk-metric-engine',
 			__( 'Analytics Dashboard', 'kmbk-metric-engine' ),
 			__( 'Dashboard', 'kmbk-metric-engine' ),
-			'manage_options',
+			$view_cap,
 			'kmbk-metric-engine',
 			array( $this->dashboard, 'render' )
 		);
@@ -89,10 +91,13 @@ class AdminMenu {
 				'kmbk-metric-engine-dashboard',
 				'window.kmbkMetricEngineAdmin = ' . wp_json_encode(
 					array(
-						'statsUrl' => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/stats' ) ),
-						'nonce'    => wp_create_nonce( 'wp_rest' ),
-						'siteName' => get_bloginfo( 'name' ),
-						'isPro'    => kmbk_metric_engine()->is_pro(),
+						'statsUrl'       => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/stats' ) ),
+						'annotationsUrl' => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/annotations' ) ),
+						'nonce'          => wp_create_nonce( 'wp_rest' ),
+						'siteName'       => get_bloginfo( 'name' ),
+						'siteUrl'        => home_url( '/' ),
+						'canManage'      => current_user_can( 'manage_options' ),
+						'isPro'          => kmbk_metric_engine()->is_pro(),
 					)
 				) . ';',
 				'before'
@@ -125,9 +130,11 @@ class AdminMenu {
 			</div>
 			<div class="kmbkmt-header-actions">
 				<?php do_action( 'kmbk_metric_engine_header_actions' ); ?>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-metric-engine-settings' ) ); ?>" class="button">
-					<?php esc_html_e( 'Settings', 'kmbk-metric-engine' ); ?>
-				</a>
+				<?php if ( current_user_can( 'manage_options' ) ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-metric-engine-settings' ) ); ?>" class="button">
+						<?php esc_html_e( 'Settings', 'kmbk-metric-engine' ); ?>
+					</a>
+				<?php endif; ?>
 			</div>
 		</div>
 		<?php

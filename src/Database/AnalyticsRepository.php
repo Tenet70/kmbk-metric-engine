@@ -27,6 +27,16 @@ class AnalyticsRepository {
 		return $wpdb->prefix . 'kmbkmt_daily_stats';
 	}
 
+	public function annotations_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'kmbkmt_annotations';
+	}
+
+	public function bot_hits_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'kmbkmt_bot_hits';
+	}
+
 	/**
 	 * Record a single cookieless pageview.
 	 *
@@ -119,7 +129,7 @@ class AnalyticsRepository {
 	/**
 	 * Compute top-level KPIs for a UTC datetime range with optional filters.
 	 *
-	 * @param array<string, string> $filters Optional filters: page, referrer, device, channel, utm_campaign.
+	 * @param array<string, string> $filters Optional filters: page, referrer, device, channel, utm_campaign, country.
 	 * @return array<string, float|int>
 	 */
 	public function get_summary( string $start, string $end, array $filters = array() ): array {
@@ -130,6 +140,7 @@ class AnalyticsRepository {
 		$device       = (string) ( $filters['device'] ?? '' );
 		$channel      = (string) ( $filters['channel'] ?? '' );
 		$utm_campaign = (string) ( $filters['utm_campaign'] ?? '' );
+		$country      = strtoupper( (string) ( $filters['country'] ?? '' ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
 		$row = $wpdb->get_row(
@@ -146,7 +157,8 @@ class AnalyticsRepository {
 					AND ( %s = '' OR referrer_domain = %s )
 					AND ( %s = '' OR device_type = %s )
 					AND ( %s = '' OR channel = %s )
-					AND ( %s = '' OR utm_campaign = %s )",
+					AND ( %s = '' OR utm_campaign = %s )
+					AND ( %s = '' OR country_code = %s )",
 				$table,
 				$start,
 				$end,
@@ -159,7 +171,9 @@ class AnalyticsRepository {
 				$channel,
 				$channel,
 				$utm_campaign,
-				$utm_campaign
+				$utm_campaign,
+				$country,
+				$country
 			)
 		);
 
@@ -176,6 +190,7 @@ class AnalyticsRepository {
 						AND ( %s = '' OR device_type = %s )
 						AND ( %s = '' OR channel = %s )
 						AND ( %s = '' OR utm_campaign = %s )
+						AND ( %s = '' OR country_code = %s )
 					GROUP BY session_hash
 					HAVING COUNT(*) = 1 AND MAX(engagement_sec) < 10
 				) AS bounced_sessions",
@@ -191,7 +206,9 @@ class AnalyticsRepository {
 				$channel,
 				$channel,
 				$utm_campaign,
-				$utm_campaign
+				$utm_campaign,
+				$country,
+				$country
 			)
 		);
 
@@ -211,7 +228,7 @@ class AnalyticsRepository {
 	}
 
 	/**
-	 * Fetch time-series buckets (hourly or daily) for charts.
+	 * Fetch time-series buckets (hourly or daily) in the site's WordPress timezone.
 	 *
 	 * @param array<string, string> $filters Optional filters.
 	 * @return array<int, array<string, mixed>>
@@ -224,13 +241,18 @@ class AnalyticsRepository {
 		$device       = (string) ( $filters['device'] ?? '' );
 		$channel      = (string) ( $filters['channel'] ?? '' );
 		$utm_campaign = (string) ( $filters['utm_campaign'] ?? '' );
+		$country      = strtoupper( (string) ( $filters['country'] ?? '' ) );
 		$fmt          = 'hour' === $granularity ? '%Y-%m-%d %H:00' : '%Y-%m-%d';
+
+		// Shift UTC created_at by WordPress site timezone offset so buckets align with local days/hours.
+		$tz         = wp_timezone();
+		$offset_sec = ( new \DateTimeImmutable( 'now', $tz ) )->getOffset();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT
-					DATE_FORMAT(created_at, %s) AS bucket,
+					DATE_FORMAT(DATE_ADD(created_at, INTERVAL %d SECOND), %s) AS bucket,
 					COUNT(*) AS pageviews,
 					COUNT(DISTINCT visitor_hash) AS visitors,
 					COUNT(DISTINCT session_hash) AS sessions,
@@ -242,8 +264,10 @@ class AnalyticsRepository {
 					AND ( %s = '' OR device_type = %s )
 					AND ( %s = '' OR channel = %s )
 					AND ( %s = '' OR utm_campaign = %s )
+					AND ( %s = '' OR country_code = %s )
 				GROUP BY bucket
 				ORDER BY bucket ASC",
+				$offset_sec,
 				$fmt,
 				$table,
 				$start,
@@ -257,7 +281,9 @@ class AnalyticsRepository {
 				$channel,
 				$channel,
 				$utm_campaign,
-				$utm_campaign
+				$utm_campaign,
+				$country,
+				$country
 			)
 		);
 
@@ -274,17 +300,18 @@ class AnalyticsRepository {
 			}
 		}
 
-		// Fill empty time buckets so charts always render smoothly without gaps.
+		// Fill empty time buckets in site timezone so charts always render smoothly without gaps.
 		$series    = array();
-		$cursor    = strtotime( $start );
-		$end_ts    = strtotime( $end );
-		$step      = 'hour' === $granularity ? HOUR_IN_SECONDS : DAY_IN_SECONDS;
+		$utc_tz    = new \DateTimeZone( 'UTC' );
+		$cursor    = ( new \DateTimeImmutable( $start, $utc_tz ) )->setTimezone( $tz );
+		$end_dt    = ( new \DateTimeImmutable( $end, $utc_tz ) )->setTimezone( $tz );
 		$php_fmt   = 'hour' === $granularity ? 'Y-m-d H:00' : 'Y-m-d';
+		$step_spec = 'hour' === $granularity ? '+1 hour' : '+1 day';
 		$max_steps = 400;
 		$steps     = 0;
 
-		while ( false !== $cursor && false !== $end_ts && $cursor <= $end_ts && $steps < $max_steps ) {
-			$key      = gmdate( $php_fmt, $cursor );
+		while ( $cursor <= $end_dt && $steps < $max_steps ) {
+			$key      = $cursor->format( $php_fmt );
 			$series[] = $by_bucket[ $key ] ?? array(
 				'bucket'         => $key,
 				'pageviews'      => 0,
@@ -292,7 +319,7 @@ class AnalyticsRepository {
 				'sessions'       => 0,
 				'avg_engagement' => 0.0,
 			);
-			$cursor  += $step;
+			$cursor   = $cursor->modify( $step_spec );
 			++$steps;
 		}
 
@@ -300,7 +327,7 @@ class AnalyticsRepository {
 	}
 
 	/**
-	 * Top pages with views, unique visitors, avg engagement time, scroll depth, and entries.
+	 * Top pages with views, unique visitors, avg engagement time, scroll depth, entries, and bounce estimate.
 	 *
 	 * @param array<string, string> $filters Optional filters.
 	 * @return array<int, array<string, mixed>>
@@ -312,6 +339,7 @@ class AnalyticsRepository {
 		$device       = (string) ( $filters['device'] ?? '' );
 		$channel      = (string) ( $filters['channel'] ?? '' );
 		$utm_campaign = (string) ( $filters['utm_campaign'] ?? '' );
+		$country      = strtoupper( (string) ( $filters['country'] ?? '' ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
 		$rows = $wpdb->get_results(
@@ -324,6 +352,7 @@ class AnalyticsRepository {
 					COUNT(*) AS pageviews,
 					COUNT(DISTINCT visitor_hash) AS visitors,
 					SUM(is_entry) AS entries,
+					SUM(CASE WHEN is_entry = 1 AND engagement_sec < 10 THEN 1 ELSE 0 END) AS quick_bounces,
 					ROUND(AVG(CASE WHEN engagement_sec > 0 THEN engagement_sec ELSE NULL END), 1) AS avg_engagement,
 					ROUND(AVG(CASE WHEN scroll_depth > 0 THEN scroll_depth ELSE NULL END), 1) AS avg_scroll
 				FROM %i
@@ -333,6 +362,7 @@ class AnalyticsRepository {
 					AND ( %s = '' OR device_type = %s )
 					AND ( %s = '' OR channel = %s )
 					AND ( %s = '' OR utm_campaign = %s )
+					AND ( %s = '' OR country_code = %s )
 				GROUP BY url_path
 				ORDER BY pageviews DESC
 				LIMIT %d",
@@ -347,6 +377,8 @@ class AnalyticsRepository {
 				$channel,
 				$utm_campaign,
 				$utm_campaign,
+				$country,
+				$country,
 				max( 1, min( 200, $limit ) )
 			)
 		);
@@ -354,6 +386,8 @@ class AnalyticsRepository {
 		$result = array();
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $r ) {
+				$entries  = (int) $r->entries;
+				$qbounces = (int) $r->quick_bounces;
 				$result[] = array(
 					'url_path'       => (string) $r->url_path,
 					'page_title'     => (string) $r->page_title,
@@ -361,7 +395,8 @@ class AnalyticsRepository {
 					'post_type'      => (string) $r->post_type,
 					'pageviews'      => (int) $r->pageviews,
 					'visitors'       => (int) $r->visitors,
-					'entries'        => (int) $r->entries,
+					'entries'        => $entries,
+					'bounce_rate'    => $entries > 0 ? round( ( $qbounces / $entries ) * 100, 1 ) : 0.0,
 					'avg_engagement' => null !== $r->avg_engagement ? (float) $r->avg_engagement : 0.0,
 					'avg_scroll'     => null !== $r->avg_scroll ? (float) $r->avg_scroll : 0.0,
 				);
@@ -383,6 +418,7 @@ class AnalyticsRepository {
 		$device       = (string) ( $filters['device'] ?? '' );
 		$channel      = (string) ( $filters['channel'] ?? '' );
 		$utm_campaign = (string) ( $filters['utm_campaign'] ?? '' );
+		$country      = strtoupper( (string) ( $filters['country'] ?? '' ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
 		$rows = $wpdb->get_results(
@@ -399,6 +435,7 @@ class AnalyticsRepository {
 					AND ( %s = '' OR device_type = %s )
 					AND ( %s = '' OR channel = %s )
 					AND ( %s = '' OR utm_campaign = %s )
+					AND ( %s = '' OR country_code = %s )
 				GROUP BY referrer_domain
 				ORDER BY visitors DESC, pageviews DESC
 				LIMIT %d",
@@ -413,6 +450,8 @@ class AnalyticsRepository {
 				$channel,
 				$utm_campaign,
 				$utm_campaign,
+				$country,
+				$country,
 				max( 1, min( 200, $limit ) )
 			)
 		);
@@ -433,7 +472,7 @@ class AnalyticsRepository {
 	}
 
 	/**
-	 * Generic grouped breakdown for whitelisted dimensions (device_type, browser, os, channel, utm_*, etc.).
+	 * Generic grouped breakdown for whitelisted dimensions (device_type, browser, os, channel, country_code, utm_*, etc.).
 	 *
 	 * @param array<string, string> $filters Optional filters.
 	 * @return array<int, array<string, mixed>>
@@ -459,12 +498,13 @@ class AnalyticsRepository {
 		}
 
 		global $wpdb;
-		$table        = $this->pageviews_table();
-		$page         = (string) ( $filters['page'] ?? '' );
-		$referrer     = (string) ( $filters['referrer'] ?? '' );
-		$device       = (string) ( $filters['device'] ?? '' );
-		$channel      = (string) ( $filters['channel'] ?? '' );
-		$utm_campaign = (string) ( $filters['utm_campaign'] ?? '' );
+		$table         = $this->pageviews_table();
+		$page          = (string) ( $filters['page'] ?? '' );
+		$referrer      = (string) ( $filters['referrer'] ?? '' );
+		$device        = (string) ( $filters['device'] ?? '' );
+		$channel       = (string) ( $filters['channel'] ?? '' );
+		$utm_campaign  = (string) ( $filters['utm_campaign'] ?? '' );
+		$country       = strtoupper( (string) ( $filters['country'] ?? '' ) );
 		$exclude_blank = 0 === strpos( $column, 'utm_' ) || 'country_code' === $column || 'post_type' === $column ? 1 : 0;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
@@ -482,6 +522,7 @@ class AnalyticsRepository {
 					AND ( %s = '' OR device_type = %s )
 					AND ( %s = '' OR channel = %s )
 					AND ( %s = '' OR utm_campaign = %s )
+					AND ( %s = '' OR country_code = %s )
 				GROUP BY %i
 				ORDER BY visitors DESC, pageviews DESC
 				LIMIT %d",
@@ -501,6 +542,8 @@ class AnalyticsRepository {
 				$channel,
 				$utm_campaign,
 				$utm_campaign,
+				$country,
+				$country,
 				$column,
 				max( 1, min( 100, $limit ) )
 			)
@@ -554,6 +597,97 @@ class AnalyticsRepository {
 					'page_title' => (string) $r->page_title,
 					'entries'    => (int) $r->entries,
 					'visitors'   => (int) $r->visitors,
+				);
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Top exit pages (last pageview recorded in each session).
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function get_exit_pages( string $start, string $end, int $limit = 15 ): array {
+		global $wpdb;
+		$table = $this->pageviews_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT pv.url_path, MAX(pv.page_title) AS page_title, COUNT(*) AS exits, COUNT(DISTINCT pv.visitor_hash) AS visitors
+				FROM %i AS pv
+				INNER JOIN (
+					SELECT MAX(id) AS last_id
+					FROM %i
+					WHERE created_at >= %s AND created_at <= %s
+					GROUP BY session_hash
+				) AS last_hits ON last_hits.last_id = pv.id
+				WHERE pv.is_404 = 0
+				GROUP BY pv.url_path
+				ORDER BY exits DESC
+				LIMIT %d',
+				$table,
+				$table,
+				$start,
+				$end,
+				max( 1, min( 100, $limit ) )
+			)
+		);
+
+		$result = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $r ) {
+				$result[] = array(
+					'url_path'   => (string) $r->url_path,
+					'page_title' => (string) $r->page_title,
+					'exits'      => (int) $r->exits,
+					'visitors'   => (int) $r->visitors,
+				);
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Top WordPress post categories by pageviews & visitors.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function get_top_categories( string $start, string $end, int $limit = 15 ): array {
+		global $wpdb;
+		$table = $this->pageviews_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Joined taxonomy rollup.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT t.term_id, t.name AS label, COUNT(pv.id) AS pageviews, COUNT(DISTINCT pv.visitor_hash) AS visitors
+				FROM %i AS pv
+				INNER JOIN %i AS tr ON tr.object_id = pv.post_id
+				INNER JOIN %i AS tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'category'
+				INNER JOIN %i AS t ON t.term_id = tt.term_id
+				WHERE pv.created_at >= %s AND pv.created_at <= %s AND pv.post_id > 0
+				GROUP BY t.term_id, t.name
+				ORDER BY pageviews DESC
+				LIMIT %d",
+				$table,
+				$wpdb->term_relationships,
+				$wpdb->term_taxonomy,
+				$wpdb->terms,
+				$start,
+				$end,
+				max( 1, min( 50, $limit ) )
+			)
+		);
+
+		$result = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $r ) {
+				$result[] = array(
+					'term_id'   => (int) $r->term_id,
+					'label'     => (string) $r->label,
+					'pageviews' => (int) $r->pageviews,
+					'visitors'  => (int) $r->visitors,
 				);
 			}
 		}
@@ -676,6 +810,178 @@ class AnalyticsRepository {
 			}
 		}
 		return $map;
+	}
+
+	/**
+	 * Fetch total or N-day views for a single post (used by [kmbk_metric_engine_views] shortcode).
+	 */
+	public function get_post_views( int $post_id, int $days = 0 ): int {
+		if ( $post_id <= 0 ) {
+			return 0;
+		}
+		global $wpdb;
+		$table = $this->pageviews_table();
+
+		if ( $days > 0 ) {
+			$since = gmdate( 'Y-m-d H:i:s', time() - ( $days * DAY_IN_SECONDS ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+			return (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE post_id = %d AND created_at >= %s',
+					$table,
+					$post_id,
+					$since
+				)
+			);
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM %i WHERE post_id = %d',
+				$table,
+				$post_id
+			)
+		);
+	}
+
+	/**
+	 * Fetch most popular published posts over the last N days (for [kmbk_metric_engine_popular_posts]).
+	 *
+	 * @return array<int, array{post_id: int, title: string, permalink: string, views: int}>
+	 */
+	public function get_popular_posts( int $days = 30, int $limit = 5, string $post_type = 'post' ): array {
+		global $wpdb;
+		$table = $this->pageviews_table();
+		$since = gmdate( 'Y-m-d H:i:s', time() - ( max( 1, $days ) * DAY_IN_SECONDS ) );
+		$ptype = sanitize_key( $post_type ?: 'post' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT pv.post_id, p.post_title, COUNT(pv.id) AS views
+				FROM %i AS pv
+				INNER JOIN %i AS p ON p.ID = pv.post_id
+				WHERE pv.created_at >= %s AND pv.post_id > 0 AND p.post_status = 'publish' AND p.post_type = %s
+				GROUP BY pv.post_id, p.post_title
+				ORDER BY views DESC
+				LIMIT %d",
+				$table,
+				$wpdb->posts,
+				$since,
+				$ptype,
+				max( 1, min( 50, $limit ) )
+			)
+		);
+
+		$result = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $r ) {
+				$pid      = (int) $r->post_id;
+				$result[] = array(
+					'post_id'   => $pid,
+					'title'     => (string) $r->post_title,
+					'permalink' => (string) get_permalink( $pid ),
+					'views'     => (int) $r->views,
+				);
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Fetch chart annotations within a YYYY-MM-DD date window.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function get_annotations( string $start_date, string $end_date ): array {
+		global $wpdb;
+		$table = $this->annotations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, note_date, title, description FROM %i WHERE note_date >= %s AND note_date <= %s ORDER BY note_date ASC, id ASC',
+				$table,
+				substr( $start_date, 0, 10 ),
+				substr( $end_date, 0, 10 )
+			)
+		);
+
+		$out = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $r ) {
+				$out[] = array(
+					'id'          => (int) $r->id,
+					'note_date'   => (string) $r->note_date,
+					'title'       => (string) $r->title,
+					'description' => (string) $r->description,
+				);
+			}
+		}
+		return $out;
+	}
+
+	public function create_annotation( string $note_date, string $title, string $description = '' ): int {
+		global $wpdb;
+		$clean_date = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $note_date ) ? $note_date : wp_date( 'Y-m-d' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin table.
+		$wpdb->insert(
+			$this->annotations_table(),
+			array(
+				'note_date'   => $clean_date,
+				'title'       => substr( sanitize_text_field( $title ), 0, 160 ),
+				'description' => sanitize_textarea_field( $description ),
+				'created_by'  => get_current_user_id(),
+				'created_at'  => current_time( 'mysql', true ),
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	public function delete_annotation( int $id ): bool {
+		if ( $id <= 0 ) {
+			return false;
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+		return false !== $wpdb->delete( $this->annotations_table(), array( 'id' => $id ), array( '%d' ) );
+	}
+
+	/**
+	 * Compute database table row counts & disk size (MB) for Settings Diagnostics.
+	 *
+	 * @return array<string, array{rows: int, size_mb: float}>
+	 */
+	public function get_storage_stats(): array {
+		global $wpdb;
+		$tables = array(
+			'pageviews'   => $this->pageviews_table(),
+			'daily_stats' => $this->daily_table(),
+			'events'      => $wpdb->prefix . 'kmbkmt_events',
+			'goals'       => $wpdb->prefix . 'kmbkmt_goals',
+			'annotations' => $this->annotations_table(),
+			'bot_hits'    => $this->bot_hits_table(),
+		);
+
+		$stats = array();
+		foreach ( $tables as $key => $table_name ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Diagnostics query.
+			$count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table_name ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Diagnostics query.
+			$bytes = (float) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COALESCE(data_length + index_length, 0) FROM information_schema.TABLES WHERE table_schema = DATABASE() AND table_name = %s',
+					$table_name
+				)
+			);
+			$stats[ $key ] = array(
+				'rows'    => $count,
+				'size_mb' => round( $bytes / 1048576, 2 ),
+			);
+		}
+		return $stats;
 	}
 
 	/**

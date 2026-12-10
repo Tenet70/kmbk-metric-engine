@@ -19,6 +19,8 @@ if ( empty( $kmbk_metric_engine_settings['delete_data_on_uninstall'] ) ) {
 global $wpdb;
 
 $kmbk_metric_engine_tables = array(
+	$wpdb->prefix . 'kmbkmt_bot_hits',
+	$wpdb->prefix . 'kmbkmt_annotations',
 	$wpdb->prefix . 'kmbkmt_goals',
 	$wpdb->prefix . 'kmbkmt_events',
 	$wpdb->prefix . 'kmbkmt_daily_stats',

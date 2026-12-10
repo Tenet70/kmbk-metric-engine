@@ -1,6 +1,7 @@
 <?php
 /**
- * Enqueues the ultra-lightweight cookieless frontend tracking script.
+ * Enqueues the ultra-lightweight cookieless frontend tracking script
+ * and hooks server-side AI / Search crawler observation.
  *
  * @package KMBKMetricEngine\Tracking
  */
@@ -23,6 +24,25 @@ class TrackerAssets {
 
 	public function register_hooks(): void {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_tracker' ), 20 );
+		add_action( 'template_redirect', array( $this, 'maybe_notify_bot_visit' ), 99 );
+	}
+
+	/**
+	 * Notify listeners (e.g., Pro AI Crawler & Bot Monitor) when a crawler visits a frontend page
+	 * (since most bots don't execute JS beacons).
+	 */
+	public function maybe_notify_bot_visit(): void {
+		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+		$ua       = $this->privacy->get_user_agent();
+		$bot_info = $this->privacy->detect_bot_details( $ua );
+		if ( null === $bot_info ) {
+			return;
+		}
+		$req_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+		$path    = $this->privacy->normalize_path( $req_uri );
+		do_action( 'kmbk_metric_engine_bot_detected', $bot_info, array( 'path' => $path ), $ua );
 	}
 
 	public function enqueue_tracker(): void {
@@ -57,6 +77,9 @@ class TrackerAssets {
 			'trackOutbound'    => ! empty( $settings['track_outbound'] ),
 			'trackDownloads'   => ! empty( $settings['track_downloads'] ),
 			'trackEngagement'  => ! empty( $settings['track_scroll_engagement'] ),
+			'trackContacts'    => ! empty( $settings['track_contacts'] ),
+			'trackForms'       => ! empty( $settings['track_forms'] ),
+			'trackSpa'         => ! empty( $settings['track_spa'] ),
 		);
 
 		$config = (array) apply_filters( 'kmbk_metric_engine_tracker_config', $config );

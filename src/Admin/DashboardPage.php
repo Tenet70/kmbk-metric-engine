@@ -172,7 +172,7 @@ class DashboardPage {
 						<div class="kmbkmt-card kmbkmt-pro-banner">
 							<div>
 								<h3><?php esc_html_e( 'Supercharge with KMBK Metric Engine Pro', 'kmbk-metric-engine' ); ?></h3>
-								<p><?php esc_html_e( 'Add the optional KMBK Metric Engine Pro extension for Real-Time Live Visitors & Active Pages Stream, Conversion Goals & Multi-Step Funnels, Real-User Core Web Vitals (LCP / INP / CLS), WooCommerce & KMBK Member Engine Revenue Attribution, Scheduled Email Digests, CSV Exports, and Shareable Client Dashboard Links.', 'kmbk-metric-engine' ); ?></p>
+								<p><?php esc_html_e( 'Add the optional KMBK Metric Engine Pro extension for Real-Time Live Visitors & Active Pages Stream, Conversion Goals & Multi-Step Funnels with Form Conversions, Real-User Core Web Vitals (LCP / INP / CLS), Full WooCommerce Shopping Funnel & KMBK Member Engine Revenue Attribution, Interactive SVG World Map, AI Crawler & Bot Monitor, Traffic Alerts & Webhooks, Multi-Dataset CSV/JSON Exports, Weekly/Monthly Digests, and White-Label Printable Client Reports.', 'kmbk-metric-engine' ); ?></p>
 							</div>
 						</div>
 					<?php endif; ?>

@@ -1,6 +1,6 @@
 <?php
 /**
- * Repository for Custom, Outbound, Download, Search & Goal Events.
+ * Repository for Custom, Outbound, Contact, Form, Download, Search & Goal Events.
  *
  * @package KMBKMetricEngine\Database
  */
@@ -28,7 +28,7 @@ class EventRepository {
 	public function record( array $data ): int {
 		global $wpdb;
 
-		$meta = $data['meta'] ?? array();
+		$meta   = $data['meta'] ?? array();
 		$insert = array(
 			'visitor_hash'   => substr( (string) ( $data['visitor_hash'] ?? '' ), 0, 16 ),
 			'session_hash'   => substr( (string) ( $data['session_hash'] ?? '' ), 0, 16 ),
@@ -100,31 +100,29 @@ class EventRepository {
 		return $result;
 	}
 
-	/**
-	 * Top outbound links clicked.
-	 *
-	 * @return array<int, array<string, mixed>>
-	 */
+	/** @return array<int, array<string, mixed>> */
 	public function get_outbound_clicks( string $start, string $end, int $limit = 20 ): array {
 		return $this->get_top_events( $start, $end, 'outbound', $limit );
 	}
 
-	/**
-	 * Top downloaded files.
-	 *
-	 * @return array<int, array<string, mixed>>
-	 */
+	/** @return array<int, array<string, mixed>> */
 	public function get_downloads( string $start, string $end, int $limit = 20 ): array {
 		return $this->get_top_events( $start, $end, 'download', $limit );
 	}
 
-	/**
-	 * Top internal WordPress search queries.
-	 *
-	 * @return array<int, array<string, mixed>>
-	 */
+	/** @return array<int, array<string, mixed>> */
 	public function get_search_terms( string $start, string $end, int $limit = 20 ): array {
 		return $this->get_top_events( $start, $end, 'search', $limit );
+	}
+
+	/** @return array<int, array<string, mixed>> */
+	public function get_contact_clicks( string $start, string $end, int $limit = 20 ): array {
+		return $this->get_top_events( $start, $end, 'contact', $limit );
+	}
+
+	/** @return array<int, array<string, mixed>> */
+	public function get_form_submissions( string $start, string $end, int $limit = 20 ): array {
+		return $this->get_top_events( $start, $end, 'form', $limit );
 	}
 
 	/**

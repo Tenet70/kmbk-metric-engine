@@ -1,59 +1,42 @@
 === KMBK Metric Engine ===
 Contributors: tenet70
-Tags: analytics, privacy, statistics, cookieless, utm
+Tags: analytics, privacy, gdpr, cookieless, statistics, pageviews, utm
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Privacy-first, cookieless self-hosted analytics with interactive charts, active time, scroll depth, UTMs, outbound clicks, and downloads.
+Privacy-first, cookieless WordPress analytics with site-timezone charts, annotations, Exit Pages, AI Search channel, UTM Builder, form & contact tracking, and shortcodes.
 
 == Description ==
 
-KMBK Metric Engine is a fast, privacy-first, cookieless analytics engine built directly into your site — with zero external SaaS scripts, zero cookies, and zero stored IP addresses.
-
-= Privacy-First by Design =
-
-* **100% Cookieless:** Never sets tracking cookies and never stores raw visitor IP addresses.
-* **Daily Rotating Salt:** Unique visitors are counted using a cryptographic HMAC-SHA256 hash salted with a key that automatically rotates at UTC midnight.
-* **Respects Opt-Outs & Exclusions:** Honors browser `DNT` and `Sec-GPC` headers, excludes logged-in roles and custom URL prefixes, and filters bots and crawlers automatically.
+KMBK Metric Engine is a fast, privacy-first, cookieless analytics plugin built natively for WordPress — zero cookies, zero stored IP addresses, and zero external chart or tracking scripts.
 
 = Core Features (Free) =
 
-* **Interactive Self-Hosted Dashboard:** Smooth SVG area charts with hover tooltips, period-over-period comparison overlays, custom date ranges, and click-to-filter drilldowns.
-* **Deep Engagement Metrics:** Tracks Unique Visitors, Pageviews, Sessions, Views/Session, Bounce Rate, Active Visible Time-on-Page (pauses when tab is hidden), and Max Scroll Depth %.
-* **Content & Author Intelligence:** Top Pages, Entry (Landing) Pages, Author Leaderboard, Post Types breakdown, 404 Error Page detector, Posts/Pages admin Views column, and a 7-day Dashboard widget.
-* **Acquisition & UTM Campaigns:** Automatic Channel classification (Direct, Organic Search, Social, Email, Paid, Referral), Top Referring Domains, and full `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, and `utm_content` reporting.
-* **Automatic Events & Developer API:** Tracks outbound link clicks, file downloads, internal site searches, and custom JavaScript events via `window.kmbkMetricEngine.track()`.
-* **Lightweight `<3 KB` Tracker:** Zero external dependencies; uses `fetch(keepalive)` and `navigator.sendBeacon()`.
+* 100% cookieless daily-rotating visitor hashes, DNT/Sec-GPC opt-out, same-site origin verification, and excluded roles, paths & IP/CIDR blocks
+* Site-timezone date ranges (Today, Yesterday, 7D, 30D, 90D, 12M, Custom) with previous-period comparison and zero-dependency SVG charts
+* Interactive Chart Annotations (timeline notes pinned directly onto the traffic trend graph)
+* Page Performance with per-page Bounce Rate, Entry Pages, Exit Pages, WordPress Categories, Top Authors, Post Types, and 404 Error tracking
+* Dedicated AI Search Referral channel (ChatGPT, Perplexity, Claude, Gemini, Copilot), clickable Country/Channel/Referrer/Campaign filters, and built-in UTM Campaign URL Builder
+* Automatic tracking for active engagement time, scroll depth, outbound clicks, downloads, mailto/tel contact clicks, zero-code form submissions, SPA History API navigation, internal searches, and `data-kmbk-track` attributes
+* Frontend `[kmbk_metric_engine_views]` and `[kmbk_metric_engine_popular_posts]` shortcodes
+* Role-based dashboard viewer permissions, WP Dashboard widget, Posts/Pages 30-day Views column, and Database Storage & Diagnostics panel
 
-= Optional Add-On: KMBK Metric Engine Pro =
+= KMBK Metric Engine Pro (Optional Add-On) =
 
-Install the companion KMBK Metric Engine Pro add-on for Real-Time Live Visitors & Active Pages Stream, Conversion Goals & Multi-Step Funnels, Real-User Core Web Vitals (LCP, INP, CLS, FCP, TTFB), WooCommerce & KMBK Member Engine Revenue Attribution, Scheduled Email Digests, CSV Exports, and Shareable Client Dashboard Links.
-
-== Installation ==
-
-1. Upload the `kmbk-metric-engine` folder to `/wp-content/plugins/` or upload `kmbk-metric-engine.zip` via **Plugins -> Add New -> Upload Plugin**.
-2. Activate the plugin through the **Plugins** menu.
-3. Open **KMBK Metric Engine** in your Admin sidebar to view live reports and customize privacy or retention settings under **KMBK Metric Engine -> Settings**.
-
-== Frequently Asked Questions ==
-
-= Does KMBK Metric Engine use cookies or send data to third-party servers? =
-
-No. KMBK Metric Engine is 100% self-hosted in your own database, sets no tracking cookies, and never sends visitor data to external servers.
-
-= Are there any traffic or pageview limits in KMBK Metric Engine Free? =
-
-No. KMBK Metric Engine Free tracks unlimited pageviews, visitors, and events.
-
-= Does KMBK Metric Engine remove its tables on uninstall? =
-
-Only if you explicitly enable **Delete all KMBK Metric Engine tables and settings when uninstalled** under **KMBK Metric Engine -> Settings**.
+Upgrade anytime with **KMBK Metric Engine Pro** to unlock Real-Time Live Stream, Goals & Multi-Step Funnels with Form Conversions, Core Web Vitals, Full WooCommerce Shopping Funnel & KMBK Member Engine Revenue Attribution, Interactive SVG World Map, AI Crawler & Bot Monitor, Traffic Alerts & Slack/Discord/Zapier Webhooks, Multi-Dataset CSV/JSON Exports, Weekly/Monthly Email Digests, White-Label Printable Client Reports, and 1-click updates via **KMBK License Engine**.
 
 == Changelog ==
 
+= 1.1.0 =
+* Fixed date range and time-series buckets to use the WordPress site timezone instead of UTC.
+* Security: Added same-site Origin/Referer beacon check and Excluded IP Addresses / CIDR rules.
+* Analytics: Added Exit Pages, per-page Bounce Rate, WordPress Categories breakdown, dedicated AI Search Referral channel, clickable Country & Channel filters, Chart Annotations, live table search, and built-in UTM Campaign URL Builder.
+* Tracking & Shortcodes: Added automatic mailto/tel contact tracking, zero-code form submission tracking, declarative `data-kmbk-track` click tracking, SPA History API navigation support, `[kmbk_metric_engine_views]`, and `[kmbk_metric_engine_popular_posts]`.
+* Admin: Added Role-Based Dashboard Viewer Permissions and Database Storage & Diagnostics panel with manual rollup/prune controls.
+
 = 1.0.0 =
-* Initial release of KMBK Metric Engine Free Core with cookieless tracking, interactive SVG dashboard, engagement/scroll telemetry, UTM & channel reports, outbound/download/search/404 tracking, Posts Views column, and Dashboard widget.
+* Initial release with cookieless analytics dashboard, active engagement time, scroll depth, UTM tracking, outbound/download/search/404 tracking, and KMBK Metric Engine Pro extensibility hooks.
