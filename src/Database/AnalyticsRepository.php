@@ -64,6 +64,16 @@ class AnalyticsRepository {
 			);
 			if ( $existing > 0 ) {
 				$is_entry = 0;
+				// Clear previous exit flag in this session so only the latest hit has is_exit = 1.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+				$wpdb->query(
+					$wpdb->prepare(
+						'UPDATE %i SET is_exit = 0 WHERE session_hash = %s AND created_at >= %s AND is_exit = 1',
+						$table,
+						$session_hash,
+						$window_start
+					)
+				);
 			}
 		}
 
@@ -87,7 +97,9 @@ class AnalyticsRepository {
 			'os'              => substr( (string) ( $data['os'] ?? 'Unknown' ), 0, 50 ),
 			'screen_bucket'   => substr( (string) ( $data['screen_bucket'] ?? '' ), 0, 20 ),
 			'country_code'    => substr( strtoupper( sanitize_key( (string) ( $data['country_code'] ?? '' ) ) ), 0, 8 ),
+			'cohort_hash'     => substr( (string) ( $data['cohort_hash'] ?? '' ), 0, 16 ),
 			'is_entry'        => $is_entry,
+			'is_exit'         => 1,
 			'is_404'          => ! empty( $data['is_404'] ) ? 1 : 0,
 			'engagement_sec'  => min( 3600, absint( $data['engagement_sec'] ?? 0 ) ),
 			'scroll_depth'    => min( 100, absint( $data['scroll_depth'] ?? 0 ) ),

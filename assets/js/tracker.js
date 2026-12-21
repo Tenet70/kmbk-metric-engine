@@ -69,6 +69,7 @@
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: json,
+				cache: 'no-store',
 				keepalive: true,
 				credentials: 'omit'
 			}).catch(function () {});
@@ -114,6 +115,7 @@
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(pvPayload),
+				cache: 'no-store',
 				keepalive: true,
 				credentials: 'omit'
 			})
@@ -134,13 +136,17 @@
 
 	// 2. Internal WordPress search query event.
 	if (cfg.searchQuery) {
-		sendBeaconJson({
+		var searchPayload = {
 			type: 'event',
 			event_name: 'site_search',
 			event_category: 'search',
 			path: window.location.pathname || '/',
 			event_label: cfg.searchQuery
-		});
+		};
+		if (typeof cfg.searchResults === 'number') {
+			searchPayload.result_count = cfg.searchResults;
+		}
+		sendBeaconJson(searchPayload);
 	}
 
 	// 3. Active visible engagement time + max scroll depth.

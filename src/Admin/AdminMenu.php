@@ -129,6 +129,35 @@ class AdminMenu {
 				</div>
 			</div>
 			<div class="kmbkmt-header-actions">
+				<?php
+				$settings      = kmbk_metric_engine()->get_settings();
+				$tracking_on   = ! empty( $settings['tracking_enabled'] );
+				$excluded_rol  = is_array( $settings['excluded_roles'] ?? null ) ? $settings['excluded_roles'] : array();
+				$admins_excl   = in_array( 'administrator', $excluded_rol, true );
+				$last_hit_raw  = (string) get_option( 'kmbk_metric_engine_last_hit_at', '' );
+				$last_hit_ts   = '' !== $last_hit_raw ? strtotime( $last_hit_raw . ' UTC' ) : 0;
+				$last_hit_text = $last_hit_ts > 0
+					? sprintf( /* translators: %s: relative time */ __( 'Last hit %s ago', 'kmbk-metric-engine' ), human_time_diff( $last_hit_ts, time() ) )
+					: __( 'No hits yet', 'kmbk-metric-engine' );
+				$endpoint_url  = rest_url( 'kmbk-metric-engine/v1/collect' );
+				$badge_title   = sprintf(
+					/* translators: 1: endpoint URL, 2: last hit status, 3: admin exclusion status */
+					__( 'Endpoint: %1$s | %2$s | %3$s', 'kmbk-metric-engine' ),
+					$endpoint_url,
+					$last_hit_text,
+					$admins_excl ? __( 'Admins excluded', 'kmbk-metric-engine' ) : __( 'Admins tracked', 'kmbk-metric-engine' )
+				);
+				?>
+				<span class="kmbkmt-health-badge <?php echo $tracking_on ? 'is-ok' : 'is-off'; ?>" title="<?php echo esc_attr( $badge_title ); ?>">
+					<span class="kmbkmt-health-dot" aria-hidden="true"></span>
+					<span class="kmbkmt-health-text">
+						<?php echo $tracking_on ? esc_html__( 'Tracker Active', 'kmbk-metric-engine' ) : esc_html__( 'Tracker Paused', 'kmbk-metric-engine' ); ?>
+						<span class="kmbkmt-health-sep">&middot;</span>
+						<?php echo esc_html( $last_hit_text ); ?>
+						<span class="kmbkmt-health-sep">&middot;</span>
+						<?php echo $admins_excl ? esc_html__( 'Admins Excl.', 'kmbk-metric-engine' ) : esc_html__( 'Admins Incl.', 'kmbk-metric-engine' ); ?>
+					</span>
+				</span>
 				<?php do_action( 'kmbk_metric_engine_header_actions' ); ?>
 				<?php if ( current_user_can( 'manage_options' ) ) : ?>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-metric-engine-settings' ) ); ?>" class="button">

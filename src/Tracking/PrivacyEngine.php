@@ -67,6 +67,24 @@ class PrivacyEngine {
 	}
 
 	/**
+	 * Compute a rotating cookieless cohort hash (rotates quarterly) for Day 1 / Day 7 / Day 30 retention.
+	 * Never stores raw IP addresses or cookies.
+	 */
+	public function generate_cohort_hash( string $ip, string $user_agent ): string {
+		$quarter = gmdate( 'Y' ) . '-Q' . (string) ceil( (int) gmdate( 'n' ) / 3 );
+		$data    = get_option( 'kmbk_metric_engine_cohort_salt', array() );
+		if ( ! is_array( $data ) || ( $data['quarter'] ?? '' ) !== $quarter || empty( $data['salt'] ) ) {
+			$data = array(
+				'quarter' => $quarter,
+				'salt'    => wp_generate_password( 64, true, true ),
+			);
+			update_option( 'kmbk_metric_engine_cohort_salt', $data, false );
+		}
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		return substr( hash_hmac( 'sha256', $ip . '|' . $user_agent . '|' . $host, (string) $data['salt'] ), 0, 16 );
+	}
+
+	/**
 	 * Extract client IP strictly in-memory for hashing (never persisted to database).
 	 */
 	public function get_request_ip(): string {
@@ -207,13 +225,15 @@ class PrivacyEngine {
 
 	/**
 	 * Read edge-provided country header (Cloudflare, CloudFront, GeoIP) with zero external lookups.
+	 * Falls back to `kmbk_metric_engine_country_code` filter (used by Pro local GeoLite2 .mmdb reader).
 	 */
-	public function detect_country_code(): string {
+	public function detect_country_code( string $ip = '' ): string {
 		$headers = array(
 			'HTTP_CF_IPCOUNTRY',
 			'HTTP_CLOUDFRONT_VIEWER_COUNTRY',
 			'HTTP_X_COUNTRY_CODE',
 			'HTTP_GEOIP_COUNTRY_CODE',
+			'GEOIP_COUNTRY_CODE',
 		);
 
 		foreach ( $headers as $h ) {
@@ -224,6 +244,12 @@ class PrivacyEngine {
 			if ( 2 === strlen( $code ) && ! in_array( $code, array( 'XX', 'T1' ), true ) ) {
 				return $code;
 			}
+		}
+
+		$fallback = (string) apply_filters( 'kmbk_metric_engine_country_code', '', $ip );
+		$fallback = strtoupper( sanitize_key( $fallback ) );
+		if ( 2 === strlen( $fallback ) && ! in_array( $fallback, array( 'XX', 'T1' ), true ) ) {
+			return $fallback;
 		}
 
 		return '';

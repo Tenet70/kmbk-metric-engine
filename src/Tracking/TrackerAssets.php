@@ -74,6 +74,7 @@ class TrackerAssets {
 			'postType'         => sanitize_key( $post_type ),
 			'is404'            => $is_404 && ! empty( $settings['track_404'] ),
 			'searchQuery'      => ( ! empty( $settings['track_search'] ) && '' !== $search_q ) ? sanitize_text_field( (string) $search_q ) : '',
+			'searchResults'    => ( ! empty( $settings['track_search'] ) && is_search() && isset( $GLOBALS['wp_query']->found_posts ) ) ? (int) $GLOBALS['wp_query']->found_posts : null,
 			'trackOutbound'    => ! empty( $settings['track_outbound'] ),
 			'trackDownloads'   => ! empty( $settings['track_downloads'] ),
 			'trackEngagement'  => ! empty( $settings['track_scroll_engagement'] ),

@@ -58,6 +58,7 @@ class CollectController {
 	 * @return \WP_REST_Response
 	 */
 	public function handle_collect( \WP_REST_Request $request ): \WP_REST_Response {
+		nocache_headers();
 		$settings = kmbk_metric_engine()->get_settings();
 		if ( empty( $settings['tracking_enabled'] ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'reason' => 'disabled' ), 202 );
@@ -92,6 +93,7 @@ class CollectController {
 
 		$visitor_hash = $this->privacy->generate_visitor_hash( $ip, $ua );
 		$session_hash = $this->privacy->generate_session_hash( $visitor_hash );
+		$cohort_hash  = $this->privacy->generate_cohort_hash( $ip, $ua );
 
 		// Lightweight burst rate limit per visitor hash (max 120 beacons/min).
 		$rl_key   = 'kmbkmt_rl_' . $visitor_hash;
@@ -121,10 +123,12 @@ class CollectController {
 				'target_url'     => esc_url_raw( (string) ( $body['target_url'] ?? '' ) ),
 				'event_label'    => sanitize_text_field( (string) ( $body['event_label'] ?? '' ) ),
 				'event_value'    => (float) ( $body['event_value'] ?? 0 ),
+				'result_count'   => array_key_exists( 'result_count', $body ) && is_numeric( $body['result_count'] ) ? (int) $body['result_count'] : null,
 				'meta'           => is_array( $body['meta'] ?? null ) ? $this->sanitize_meta( $body['meta'] ) : array(),
 			);
 
 			$event_id = $this->events->record( $event_data );
+			$this->record_health_heartbeat();
 			do_action( 'kmbk_metric_engine_event_recorded', $event_id, $event_data );
 
 			return new \WP_REST_Response(
@@ -165,12 +169,14 @@ class CollectController {
 			'browser'         => $parsed_ua['browser'],
 			'os'              => $parsed_ua['os'],
 			'screen_bucket'   => sanitize_text_field( (string) ( $body['screen_bucket'] ?? '' ) ),
-			'country_code'    => $this->privacy->detect_country_code(),
+			'country_code'    => $this->privacy->detect_country_code( $ip ),
+			'cohort_hash'     => $cohort_hash,
 			'is_404'          => ! empty( $body['is_404'] ),
 		);
 
 		$pv_data = (array) apply_filters( 'kmbk_metric_engine_collect_payload', $pv_data, $body );
 		$hit_id  = $this->analytics->record_pageview( $pv_data );
+		$this->record_health_heartbeat();
 
 		do_action( 'kmbk_metric_engine_pageview_recorded', $hit_id, $pv_data );
 
@@ -181,6 +187,17 @@ class CollectController {
 			),
 			200
 		);
+	}
+
+	/**
+	 * Record a lightweight last-hit timestamp (throttled to 1 write/min) for the Tracker Health badge.
+	 */
+	private function record_health_heartbeat(): void {
+		if ( get_transient( 'kmbkmt_hb_lock' ) ) {
+			return;
+		}
+		set_transient( 'kmbkmt_hb_lock', 1, MINUTE_IN_SECONDS );
+		update_option( 'kmbk_metric_engine_last_hit_at', gmdate( 'Y-m-d H:i:s' ), false );
 	}
 
 	/**

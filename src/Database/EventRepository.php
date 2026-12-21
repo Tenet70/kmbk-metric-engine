@@ -38,6 +38,7 @@ class EventRepository {
 			'target_url'     => substr( (string) ( $data['target_url'] ?? '' ), 0, 500 ),
 			'event_label'    => substr( sanitize_text_field( (string) ( $data['event_label'] ?? '' ) ), 0, 255 ),
 			'event_value'    => number_format( (float) ( $data['event_value'] ?? 0 ), 2, '.', '' ),
+			'result_count'   => array_key_exists( 'result_count', $data ) && null !== $data['result_count'] ? (int) $data['result_count'] : null,
 			'meta_json'      => ! empty( $meta ) ? wp_json_encode( $meta ) : null,
 			'created_at'     => current_time( 'mysql', true ),
 		);
