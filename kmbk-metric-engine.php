@@ -5,7 +5,7 @@
  * Description:       Privacy-first, cookieless self-hosted WordPress analytics with site-timezone charts, annotations, Exit Pages, AI Search channel, UTM Builder, mailto/tel & zero-code form tracking, SPA support, view/popular-post shortcodes, role permissions, storage diagnostics, and extensible Pro modules.
  * Version:           1.3.0
  * Requires at least: 6.2
- * Requires PHP:      7.4
+ * Requires PHP:      8.3
  * Author:            KMBK Metric Engine
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
