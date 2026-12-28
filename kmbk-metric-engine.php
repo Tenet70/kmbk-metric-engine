@@ -3,7 +3,7 @@
  * Plugin Name:       KMBK Metric Engine
  * Plugin URI:        https://github.com/Tenet70/kmbk-metric-engine
  * Description:       Privacy-first, cookieless self-hosted WordPress analytics with site-timezone charts, annotations, Exit Pages, AI Search channel, UTM Builder, mailto/tel & zero-code form tracking, SPA support, view/popular-post shortcodes, role permissions, storage diagnostics, and extensible Pro modules.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            KMBK Metric Engine
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KMBK_METRIC_ENGINE_VERSION', '1.2.0' );
+define( 'KMBK_METRIC_ENGINE_VERSION', '1.3.0' );
 define( 'KMBK_METRIC_ENGINE_DB_VERSION', '1.2.0' );
 define( 'KMBK_METRIC_ENGINE_FILE', __FILE__ );
 define( 'KMBK_METRIC_ENGINE_PATH', plugin_dir_path( __FILE__ ) );

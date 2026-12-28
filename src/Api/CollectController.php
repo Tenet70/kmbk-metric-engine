@@ -143,11 +143,11 @@ class CollectController {
 		// Default: pageview beacon.
 		$referrer_url    = esc_url_raw( (string) ( $body['referrer'] ?? '' ) );
 		$referrer_domain = $this->privacy->extract_referrer_domain( $referrer_url );
-		$utm_source      = sanitize_text_field( (string) ( $body['utm_source'] ?? '' ) );
-		$utm_medium      = sanitize_text_field( (string) ( $body['utm_medium'] ?? '' ) );
-		$utm_campaign    = sanitize_text_field( (string) ( $body['utm_campaign'] ?? '' ) );
-		$utm_term        = sanitize_text_field( (string) ( $body['utm_term'] ?? '' ) );
-		$utm_content     = sanitize_text_field( (string) ( $body['utm_content'] ?? '' ) );
+		$utm_source      = substr( sanitize_text_field( (string) ( $body['utm_source'] ?? '' ) ), 0, 120 );
+		$utm_medium      = substr( sanitize_text_field( (string) ( $body['utm_medium'] ?? '' ) ), 0, 120 );
+		$utm_campaign    = substr( sanitize_text_field( (string) ( $body['utm_campaign'] ?? '' ) ), 0, 150 );
+		$utm_term        = substr( sanitize_text_field( (string) ( $body['utm_term'] ?? '' ) ), 0, 150 );
+		$utm_content     = substr( sanitize_text_field( (string) ( $body['utm_content'] ?? '' ) ), 0, 150 );
 		$parsed_ua       = UserAgentParser::parse( $ua );
 
 		$pv_data = array(

@@ -4,7 +4,7 @@ Tags: analytics, privacy, gdpr, cookieless, statistics, pageviews, utm
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,9 +27,16 @@ KMBK Metric Engine is a fast, privacy-first, cookieless analytics plugin built n
 
 = KMBK Metric Engine Pro (Optional Add-On) =
 
-Upgrade anytime with **KMBK Metric Engine Pro** to unlock Real-Time Live Stream, Goals & Multi-Step Funnels with Form Conversions, Core Web Vitals, Full WooCommerce Shopping Funnel & KMBK Member Engine Revenue Attribution, Interactive SVG World Map, AI Crawler & Bot Monitor, Traffic Alerts & Slack/Discord/Zapier Webhooks, Multi-Dataset CSV/JSON Exports, Weekly/Monthly Email Digests, White-Label Printable Client Reports, and 1-click updates via **KMBK License Engine**.
+Upgrade anytime with **KMBK Metric Engine Pro** to unlock Real-Time Live Stream, Goals & Multi-Step Funnels with Form Conversions, Core Web Vitals, Full WooCommerce Shopping Funnel & KMBK Member Engine Revenue Attribution, Interactive SVG World Map (with local GeoLite2 `.mmdb` support), AI Crawler & Bot Monitor, **Bot Honeypot, Fingerprinting Log & Procedural Endless Maze** (with Threat Breakdown Donut, 7d/14d Probe & Trap Activity Chart, Live Status Pulse, and 1-Click Cloudflare WAF Rule Export), UTM Campaign Presets, Shareable Client Report Links, Traffic Alerts & Slack/Discord/Zapier Webhooks, Multi-Dataset CSV/JSON Exports, Weekly/Monthly Email Digests, White-Label Printable Client Reports, and 1-click updates via **KMBK License Server**.
 
 == Changelog ==
+
+= 1.3.0 =
+* Compatibility & API enhancements for KMBK Metric Engine Pro v1.3.0 (Bot Honeypot & Endless Maze isolation from human analytics and Most Crawled Pages).
+* Improved collector handling for bot and probe isolation.
+
+= 1.2.0 =
+* Added single-row grouped admin navigation, tracker health badge, SpeedyCache nocache headers, cohort_hash, is_exit, and search result_count tracking.
 
 = 1.1.0 =
 * Fixed date range and time-series buckets to use the WordPress site timezone instead of UTC.

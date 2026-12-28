@@ -1,8 +1,8 @@
 # KMBK Metric Engine
 
-A lightweight, cookieless, privacy-first WordPress analytics plugin (`v1.1.0`) — zero cookies, zero stored IP addresses, zero external chart libraries or SaaS dependencies.
+A lightweight, cookieless, privacy-first WordPress analytics plugin (`v1.3.0`) — zero cookies, zero stored IP addresses, zero external chart libraries or SaaS dependencies.
 
-## Key Features (v1.1.0)
+## Key Features (v1.3.0)
 
 - **100% Cookieless & GDPR-Friendly:** Daily-rotating cryptographic visitor hashes (no cookies, no stored raw IPs), DNT & Global Privacy Control (`Sec-GPC`) support, same-site `Origin`/`Referer` beacon hardening, excluded roles, excluded URL prefixes, and **Excluded IP Addresses / CIDR** blocks.
 - **WordPress Site-Timezone Analytics:** Accurate "Today", "Yesterday", 7D, 30D, 90D, 12M, and Custom date ranges computed in your site's WordPress timezone (`wp_timezone()`), with previous-period delta comparison and zero-dependency SVG area & donut charts.
@@ -19,9 +19,11 @@ Install **KMBK Metric Engine Pro** alongside KMBK Metric Engine Free to unlock:
 - **Conversion Goals, Multi-Step Funnels & Zero-Code Form Conversion Rates** (with date ranges & funnel deletion)
 - **Real-User Core Web Vitals (LCP, INP, CLS, FCP, TTFB)**
 - **Full WooCommerce Shopping Funnel & Revenue Attribution** (Product Views → Add to Cart → Checkout → Orders, Cart Abandonment %, Top Products, Refunds, plus native **KMBK Member Engine** revenue attribution)
-- **Interactive SVG World Map & Geo Breakdown** (zero external map APIs)
-- **AI Crawler & Search Bot Monitor** (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `Googlebot`, `Bingbot`, isolated from human metrics)
-- **Traffic Spike, Zero-Traffic Drop & 404 Surge Alerts + Webhooks** (Email, Slack, Discord, Zapier)
+- **Interactive SVG World Map & Geo Breakdown** (zero external map APIs, with optional local GeoLite2 `.mmdb` fallback)
+- **AI Crawler & Search Bot Monitor** (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `Googlebot`, `Bingbot`, isolated from human metrics, with inline-SVG threat badges and Bot & Threat Breakdown Donut)
+- **Bot Honeypot, Fingerprinting Log & Procedural Endless Maze** (PHP-worker-safe zero-blocking trap, automatic `robots.txt` `Disallow` & `X-Robots-Tag: noindex`, scanner probe capture, 7d/14d Probe & Trap Activity Chart, Live Status Pulse, Maze Depth progress bar, and 1-click Cloudflare WAF Rule export)
+- **UTM Campaign Analytics & Presets + Shareable Report Links**
+- **Traffic Spike, Zero-Traffic Drop, 404 Surge & Honeypot Critical/Burst Alerts + Webhooks** (Email, Slack, Discord, Zapier)
 - **Multi-Dataset CSV/JSON Exports, Weekly/Monthly Email Digests & White-Label Printable Client Reports** (date switcher, embedded SVG trend chart, optional password gate, custom logo/title/color, and Print/Save as PDF)
 - **1-Click Verified Automatic Updates** via **KMBK License Engine**
 
