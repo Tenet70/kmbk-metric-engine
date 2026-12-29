@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace KMBKMetricEngine\Tracking;
 
+use KMBKMetricEngine\Geo\GeoIpManager;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -224,8 +226,11 @@ class PrivacyEngine {
 	}
 
 	/**
-	 * Read edge-provided country header (Cloudflare, CloudFront, GeoIP) with zero external lookups.
-	 * Falls back to `kmbk_metric_engine_country_code` filter (used by Pro local GeoLite2 .mmdb reader).
+	 * Resolve 2-letter ISO country code:
+	 * 1. Edge / Server headers (zero disk I/O).
+	 * 2. Private / Reserved IP guard.
+	 * 3. Local .mmdb database lookup (fail-safe, static Reader handle).
+	 * 4. Optional `kmbk_metric_engine_country_code` filter fallback.
 	 */
 	public function detect_country_code( string $ip = '' ): string {
 		$headers = array(
@@ -240,16 +245,51 @@ class PrivacyEngine {
 			if ( empty( $_SERVER[ $h ] ) ) {
 				continue;
 			}
-			$code = strtoupper( sanitize_key( wp_unslash( $_SERVER[ $h ] ) ) );
-			if ( 2 === strlen( $code ) && ! in_array( $code, array( 'XX', 'T1' ), true ) ) {
+			$code = strtoupper( trim( sanitize_text_field( wp_unslash( $_SERVER[ $h ] ) ) ) );
+			if ( 1 === preg_match( '/^[A-Z]{2}$/', $code ) && ! in_array( $code, array( 'XX', 'T1' ), true ) ) {
 				return $code;
 			}
 		}
 
+		// Private / Reserved IP guard before any disk lookup.
+		if ( '' === $ip || false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+			return '';
+		}
+
+		$local_code = GeoIpManager::lookup_country( $ip );
+		if ( '' !== $local_code ) {
+			return $local_code;
+		}
+
 		$fallback = (string) apply_filters( 'kmbk_metric_engine_country_code', '', $ip );
-		$fallback = strtoupper( sanitize_key( $fallback ) );
-		if ( 2 === strlen( $fallback ) && ! in_array( $fallback, array( 'XX', 'T1' ), true ) ) {
+		$fallback = strtoupper( trim( sanitize_text_field( $fallback ) ) );
+		if ( 1 === preg_match( '/^[A-Z]{2}$/', $fallback ) && ! in_array( $fallback, array( 'XX', 'T1' ), true ) ) {
 			return $fallback;
+		}
+
+		return '';
+	}
+
+	/**
+	 * Return the name of the active edge/server country header if present on this request.
+	 */
+	public function detect_edge_country_header(): string {
+		$headers = array(
+			'HTTP_CF_IPCOUNTRY',
+			'HTTP_CLOUDFRONT_VIEWER_COUNTRY',
+			'HTTP_X_COUNTRY_CODE',
+			'HTTP_GEOIP_COUNTRY_CODE',
+			'GEOIP_COUNTRY_CODE',
+		);
+
+		foreach ( $headers as $h ) {
+			if ( empty( $_SERVER[ $h ] ) ) {
+				continue;
+			}
+			$code = strtoupper( trim( sanitize_text_field( wp_unslash( $_SERVER[ $h ] ) ) ) );
+			if ( 1 === preg_match( '/^[A-Z]{2}$/', $code ) && ! in_array( $code, array( 'XX', 'T1' ), true ) ) {
+				return $h;
+			}
 		}
 
 		return '';

@@ -21,15 +21,22 @@ final class Autoloader {
 
 	public static function autoload( string $class ): void {
 		$prefix = 'KMBKMetricEngine\\';
-		if ( 0 !== strpos( $class, $prefix ) ) {
+		if ( 0 === strpos( $class, $prefix ) ) {
+			$relative = substr( $class, strlen( $prefix ) );
+			$file     = KMBK_METRIC_ENGINE_PATH . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
+			if ( file_exists( $file ) ) {
+				require_once $file;
+			}
 			return;
 		}
 
-		$relative = substr( $class, strlen( $prefix ) );
-		$file     = KMBK_METRIC_ENGINE_PATH . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
-
-		if ( file_exists( $file ) ) {
-			require_once $file;
+		$mmdb_prefix = 'MaxMind\\Db\\';
+		if ( 0 === strpos( $class, $mmdb_prefix ) ) {
+			$relative = substr( $class, strlen( $mmdb_prefix ) );
+			$file     = KMBK_METRIC_ENGINE_PATH . 'includes/vendor/maxmind-db/' . str_replace( '\\', '/', $relative ) . '.php';
+			if ( file_exists( $file ) ) {
+				require_once $file;
+			}
 		}
 	}
 }

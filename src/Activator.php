@@ -62,5 +62,6 @@ final class Activator {
 
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'kmbk_metric_engine_daily_maintenance' );
+		wp_clear_scheduled_hook( \KMBKMetricEngine\Geo\GeoIpManager::CRON_HOOK );
 	}
 }

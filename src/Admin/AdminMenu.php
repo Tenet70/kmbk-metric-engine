@@ -91,13 +91,15 @@ class AdminMenu {
 				'kmbk-metric-engine-dashboard',
 				'window.kmbkMetricEngineAdmin = ' . wp_json_encode(
 					array(
-						'statsUrl'       => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/stats' ) ),
-						'annotationsUrl' => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/annotations' ) ),
-						'nonce'          => wp_create_nonce( 'wp_rest' ),
-						'siteName'       => get_bloginfo( 'name' ),
-						'siteUrl'        => home_url( '/' ),
-						'canManage'      => current_user_can( 'manage_options' ),
-						'isPro'          => kmbk_metric_engine()->is_pro(),
+						'statsUrl'         => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/stats' ) ),
+						'annotationsUrl'   => esc_url_raw( rest_url( 'kmbk-metric-engine/v1/annotations' ) ),
+						'geoipSettingsUrl' => esc_url_raw( admin_url( 'admin.php?page=kmbk-metric-engine-settings#kmbkmt-local-geoip' ) ),
+						'geoipInstalled'   => \KMBKMetricEngine\Geo\GeoIpManager::is_db_installed(),
+						'nonce'            => wp_create_nonce( 'wp_rest' ),
+						'siteName'         => get_bloginfo( 'name' ),
+						'siteUrl'          => home_url( '/' ),
+						'canManage'        => current_user_can( 'manage_options' ),
+						'isPro'            => kmbk_metric_engine()->is_pro(),
 					)
 				) . ';',
 				'before'

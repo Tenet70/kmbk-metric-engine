@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace KMBKMetricEngine\Admin;
 
+use KMBKMetricEngine\Geo\GeoIpManager;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -32,6 +34,54 @@ class SettingsPage {
 					),
 					admin_url( 'admin.php' )
 				)
+			);
+			exit;
+		}
+
+		// Local GeoIP Database actions (Download / Update, Delete, Auto-Update Toggle, Manual Upload).
+		if ( ! empty( $_POST['kmbkmt_geoip_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmt_geoip_nonce'] ) ), 'kmbkmt_geoip_action' ) ) {
+			$action   = isset( $_POST['kmbkmt_geoip_op'] ) ? sanitize_key( wp_unslash( $_POST['kmbkmt_geoip_op'] ) ) : '';
+			$msg_code = 'geoip_saved';
+
+			if ( 'save_auto_update' === $action ) {
+				$existing                      = kmbk_metric_engine()->get_settings();
+				$enabled                       = ! empty( $_POST['geoip_auto_update'] ) ? 1 : 0;
+				$existing['geoip_auto_update'] = $enabled;
+				update_option( 'kmbk_metric_engine_settings', $existing );
+				GeoIpManager::sync_cron_schedule( (bool) $enabled );
+				$msg_code = 'geoip_saved';
+			} elseif ( 'download_now' === $action ) {
+				$res = GeoIpManager::download_dbip_lite();
+				if ( is_wp_error( $res ) ) {
+					set_transient( 'kmbkmt_geoip_flash_err_' . get_current_user_id(), $res->get_error_message(), 60 );
+					$msg_code = 'geoip_error';
+				} else {
+					$msg_code = 'geoip_downloaded';
+				}
+			} elseif ( 'delete_db' === $action ) {
+				GeoIpManager::delete_database();
+				$msg_code = 'geoip_deleted';
+			} elseif ( 'upload_mmdb' === $action ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside GeoIpManager::install_uploaded_mmdb().
+				$file = isset( $_FILES['kmbkmt_mmdb_file'] ) && is_array( $_FILES['kmbkmt_mmdb_file'] ) ? $_FILES['kmbkmt_mmdb_file'] : array();
+				$res  = GeoIpManager::install_uploaded_mmdb( $file );
+				if ( is_wp_error( $res ) ) {
+					set_transient( 'kmbkmt_geoip_flash_err_' . get_current_user_id(), $res->get_error_message(), 60 );
+					$msg_code = 'geoip_error';
+				} else {
+					$msg_code = 'geoip_uploaded';
+				}
+			}
+
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'page'       => 'kmbk-metric-engine-settings',
+						'tab'        => 'general',
+						'kmbkmt_msg' => $msg_code,
+					),
+					admin_url( 'admin.php' )
+				) . '#kmbkmt-local-geoip'
 			);
 			exit;
 		}
@@ -124,6 +174,20 @@ class SettingsPage {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Settings saved.', 'kmbk-metric-engine' ); ?></p></div>
 			<?php elseif ( 'maint_done' === $msg ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Daily summary rollup & retention cleanup completed.', 'kmbk-metric-engine' ); ?></p></div>
+			<?php elseif ( 'geoip_saved' === $msg ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Local GeoIP auto-update preference saved.', 'kmbk-metric-engine' ); ?></p></div>
+			<?php elseif ( 'geoip_downloaded' === $msg ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'DB-IP Country Lite database downloaded and verified.', 'kmbk-metric-engine' ); ?></p></div>
+			<?php elseif ( 'geoip_deleted' === $msg ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Local GeoIP database deleted.', 'kmbk-metric-engine' ); ?></p></div>
+			<?php elseif ( 'geoip_uploaded' === $msg ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Custom .mmdb database uploaded and verified.', 'kmbk-metric-engine' ); ?></p></div>
+			<?php elseif ( 'geoip_error' === $msg ) : ?>
+				<?php
+				$geoip_err = (string) get_transient( 'kmbkmt_geoip_flash_err_' . get_current_user_id() );
+				delete_transient( 'kmbkmt_geoip_flash_err_' . get_current_user_id() );
+				?>
+				<div class="notice notice-error is-dismissible"><p><?php echo esc_html( '' !== $geoip_err ? $geoip_err : __( 'Local GeoIP operation failed.', 'kmbk-metric-engine' ) ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( count( $tabs ) > 1 ) : ?>
@@ -370,6 +434,148 @@ class SettingsPage {
 					</li>
 				</ul>
 			</div>
+		</div>
+
+		<?php $this->render_local_geoip_card( $s ); ?>
+		<?php
+	}
+
+	/**
+	 * Render the Local GeoIP Database (.mmdb) settings & management card.
+	 *
+	 * @param array<string, mixed> $s Settings array.
+	 */
+	private function render_local_geoip_card( array $s ): void {
+		$geoip       = GeoIpManager::get_status();
+		$edge_header = kmbk_metric_engine()->privacy->detect_edge_country_header();
+		$auto_on     = ! empty( $s['geoip_auto_update'] );
+		$next_cron   = wp_next_scheduled( GeoIpManager::CRON_HOOK );
+		?>
+		<div id="kmbkmt-local-geoip" class="kmbkmt-card" style="margin-top:16px;">
+			<h3 style="margin-top:0;"><?php esc_html_e( 'Local GeoIP Database (.mmdb)', 'kmbk-metric-engine' ); ?></h3>
+			<p class="description">
+				<?php esc_html_e( 'Resolves visitor countries locally with zero external API calls on tracking hits. Edge headers (Cloudflare / CloudFront / server GeoIP) are always checked first; the local database acts as an automatic fallback.', 'kmbk-metric-engine' ); ?>
+			</p>
+
+			<table class="form-table">
+				<tr>
+					<th><?php esc_html_e( 'Status', 'kmbk-metric-engine' ); ?></th>
+					<td>
+						<p style="margin-top:0;">
+							<strong><?php esc_html_e( 'Edge Headers:', 'kmbk-metric-engine' ); ?></strong>
+							<?php if ( '' !== $edge_header ) : ?>
+								<span style="color:#065f46;font-weight:600;">
+									<?php
+									printf(
+										/* translators: %s: HTTP header name */
+										esc_html__( 'Detected (%s)', 'kmbk-metric-engine' ),
+										esc_html( $edge_header )
+									);
+									?>
+								</span>
+							<?php else : ?>
+								<span class="kmbkmt-muted"><?php esc_html_e( 'Not detected on this request', 'kmbk-metric-engine' ); ?></span>
+							<?php endif; ?>
+						</p>
+						<p>
+							<strong><?php esc_html_e( 'Local Database:', 'kmbk-metric-engine' ); ?></strong>
+							<?php if ( $geoip['installed'] ) : ?>
+								<span style="color:#065f46;font-weight:600;"><?php esc_html_e( 'Installed', 'kmbk-metric-engine' ); ?></span>
+								&middot;
+								<code><?php echo esc_html( size_format( (int) $geoip['file_size'] ) ); ?></code>
+								<?php if ( '' !== $geoip['last_updated'] ) : ?>
+									&middot;
+									<?php
+									printf(
+										/* translators: %s: UTC timestamp */
+										esc_html__( 'Updated %s UTC', 'kmbk-metric-engine' ),
+										esc_html( $geoip['last_updated'] )
+									);
+									?>
+								<?php endif; ?>
+								<?php if ( 'manual' === $geoip['source'] ) : ?>
+									&middot; <span class="kmbkmt-muted"><?php esc_html_e( 'Manual Upload', 'kmbk-metric-engine' ); ?></span>
+								<?php elseif ( 'db-ip-lite' === $geoip['source'] ) : ?>
+									&middot; <span class="kmbkmt-muted"><?php esc_html_e( 'DB-IP Country Lite', 'kmbk-metric-engine' ); ?></span>
+								<?php endif; ?>
+							<?php else : ?>
+								<span style="color:#991b1b;font-weight:600;"><?php esc_html_e( 'Not installed', 'kmbk-metric-engine' ); ?></span>
+							<?php endif; ?>
+						</p>
+						<?php if ( '' !== $geoip['last_error'] ) : ?>
+							<p style="color:#991b1b;margin-bottom:0;">
+								<strong><?php esc_html_e( 'Last Error:', 'kmbk-metric-engine' ); ?></strong>
+								<?php echo esc_html( $geoip['last_error'] ); ?>
+							</p>
+						<?php endif; ?>
+					</td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Monthly Auto-Update', 'kmbk-metric-engine' ); ?></th>
+					<td>
+						<form method="post" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+							<?php wp_nonce_field( 'kmbkmt_geoip_action', 'kmbkmt_geoip_nonce' ); ?>
+							<input type="hidden" name="kmbkmt_geoip_op" value="save_auto_update" />
+							<label>
+								<input type="checkbox" name="geoip_auto_update" value="1" <?php checked( $auto_on ); ?> />
+								<?php esc_html_e( 'Enable automatic monthly DB-IP Country Lite updates via WP-Cron (opt-in)', 'kmbk-metric-engine' ); ?>
+							</label>
+							<button type="submit" class="button button-secondary"><?php esc_html_e( 'Save Preference', 'kmbk-metric-engine' ); ?></button>
+						</form>
+						<?php if ( $auto_on && $next_cron ) : ?>
+							<p class="description">
+								<?php
+								printf(
+									/* translators: %s: next scheduled run time */
+									esc_html__( 'Next scheduled check: %s UTC', 'kmbk-metric-engine' ),
+									esc_html( gmdate( 'Y-m-d H:i', (int) $next_cron ) )
+								);
+								?>
+							</p>
+						<?php endif; ?>
+					</td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Database Actions', 'kmbk-metric-engine' ); ?></th>
+					<td>
+						<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+							<form method="post">
+								<?php wp_nonce_field( 'kmbkmt_geoip_action', 'kmbkmt_geoip_nonce' ); ?>
+								<input type="hidden" name="kmbkmt_geoip_op" value="download_now" />
+								<button type="submit" class="button button-primary">
+									<?php echo $geoip['installed'] ? esc_html__( 'Update DB-IP Lite Now', 'kmbk-metric-engine' ) : esc_html__( 'Download DB-IP Lite Now', 'kmbk-metric-engine' ); ?>
+								</button>
+							</form>
+							<?php if ( $geoip['installed'] ) : ?>
+								<form method="post" onsubmit="return confirm('<?php echo esc_js( __( 'Delete the local country.mmdb database?', 'kmbk-metric-engine' ) ); ?>');">
+									<?php wp_nonce_field( 'kmbkmt_geoip_action', 'kmbkmt_geoip_nonce' ); ?>
+									<input type="hidden" name="kmbkmt_geoip_op" value="delete_db" />
+									<button type="submit" class="button button-secondary"><?php esc_html_e( 'Delete Database', 'kmbk-metric-engine' ); ?></button>
+								</form>
+							<?php endif; ?>
+						</div>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="kmbkmt_mmdb_file"><?php esc_html_e( 'Manual .mmdb Upload', 'kmbk-metric-engine' ); ?></label></th>
+					<td>
+						<form method="post" enctype="multipart/form-data" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+							<?php wp_nonce_field( 'kmbkmt_geoip_action', 'kmbkmt_geoip_nonce' ); ?>
+							<input type="hidden" name="kmbkmt_geoip_op" value="upload_mmdb" />
+							<input type="file" id="kmbkmt_mmdb_file" name="kmbkmt_mmdb_file" accept=".mmdb" />
+							<button type="submit" class="button button-secondary"><?php esc_html_e( 'Upload .mmdb File', 'kmbk-metric-engine' ); ?></button>
+						</form>
+						<p class="description"><?php esc_html_e( 'Optionally upload your own MaxMind GeoLite2-Country.mmdb or DB-IP .mmdb file. Stored outside the plugin folder with direct HTTP access blocked.', 'kmbk-metric-engine' ); ?></p>
+					</td>
+				</tr>
+			</table>
+
+			<?php if ( $geoip['installed'] && 'db-ip-lite' === $geoip['source'] ) : ?>
+				<p class="description" style="margin-top:8px;">
+					<a href="https://db-ip.com" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'IP Geolocation by DB-IP', 'kmbk-metric-engine' ); ?></a>
+					(<?php esc_html_e( 'CC BY 4.0', 'kmbk-metric-engine' ); ?>)
+				</p>
+			<?php endif; ?>
 		</div>
 		<?php
 	}

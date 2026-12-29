@@ -19,7 +19,7 @@ Install **KMBK Metric Engine Pro** alongside KMBK Metric Engine Free to unlock:
 - **Conversion Goals, Multi-Step Funnels & Zero-Code Form Conversion Rates** (with date ranges & funnel deletion)
 - **Real-User Core Web Vitals (LCP, INP, CLS, FCP, TTFB)**
 - **Full WooCommerce Shopping Funnel & Revenue Attribution** (Product Views → Add to Cart → Checkout → Orders, Cart Abandonment %, Top Products, Refunds, plus native **KMBK Member Engine** revenue attribution)
-- **Interactive SVG World Map & Geo Breakdown** (zero external map APIs, with optional local GeoLite2 `.mmdb` fallback)
+- **Interactive SVG World Map & Geo Breakdown** (zero external map APIs, with built-in local `.mmdb` / DB-IP Country Lite fallback)
 - **AI Crawler & Search Bot Monitor** (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `Googlebot`, `Bingbot`, isolated from human metrics, with inline-SVG threat badges and Bot & Threat Breakdown Donut)
 - **Bot Honeypot, Fingerprinting Log & Procedural Endless Maze** (PHP-worker-safe zero-blocking trap, automatic `robots.txt` `Disallow` & `X-Robots-Tag: noindex`, scanner probe capture, 7d/14d Probe & Trap Activity Chart, Live Status Pulse, Maze Depth progress bar, and 1-click Cloudflare WAF Rule export)
 - **UTM Campaign Analytics & Presets + Shareable Report Links**
@@ -34,4 +34,4 @@ Install **KMBK Metric Engine Pro** alongside KMBK Metric Engine Free to unlock:
 
 ## License
 
-KMBK Metric Engine is open-source software licensed under the [GNU General Public License v2.0 or later](LICENSE) (`GPL-2.0-or-later`).
+Proprietary software licensed exclusively by KMBK Services (https://kmbk.ca/). All rights reserved. See [LICENSE](LICENSE).

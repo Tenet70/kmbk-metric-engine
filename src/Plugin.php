@@ -18,6 +18,7 @@ use KMBKMetricEngine\Database\AnalyticsRepository;
 use KMBKMetricEngine\Database\EventRepository;
 use KMBKMetricEngine\Database\Schema;
 use KMBKMetricEngine\Frontend\Shortcodes;
+use KMBKMetricEngine\Geo\GeoIpManager;
 use KMBKMetricEngine\Tracking\PrivacyEngine;
 use KMBKMetricEngine\Tracking\TrackerAssets;
 
@@ -60,6 +61,9 @@ final class Plugin {
 
 		// Daily maintenance: rotate salt, aggregate daily rollups, prune expired raw records.
 		add_action( 'kmbk_metric_engine_daily_maintenance', array( $this, 'run_daily_maintenance' ) );
+
+		// Local GeoIP monthly auto-updater (opt-in via Settings).
+		GeoIpManager::register_hooks();
 
 		// REST API endpoints (/collect, /stats, /annotations).
 		( new CollectController( $this->analytics, $this->events, $this->privacy ) )->register_hooks();
@@ -135,6 +139,7 @@ final class Plugin {
 			'retention_days'           => 365,
 			'show_posts_column'        => 1,
 			'show_dashboard_widget'    => 1,
+			'geoip_auto_update'        => 0,
 			'delete_data_on_uninstall' => 0,
 		);
 		$saved = get_option( 'kmbk_metric_engine_settings', array() );

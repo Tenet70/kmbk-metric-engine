@@ -329,7 +329,7 @@
 	function renderBarList(items, opts) {
 		opts = opts || {};
 		if (!items || !items.length) {
-			return '<p class="kmbkmt-empty">' + esc(opts.empty || 'No data recorded for this period.') + '</p>';
+			return '<p class="kmbkmt-empty">' + (opts.emptyHtml ? opts.emptyHtml : esc(opts.empty || 'No data recorded for this period.')) + '</p>';
 		}
 		var valKey = opts.valKey || 'visitors';
 		var max = Math.max(1, Math.max.apply(null, items.map(function (i) { return Number(i[valKey] || 0); })));
@@ -554,7 +554,13 @@
 			'<div class="kmbkmt-grid-3">' +
 			card('Operating Systems', 'Visitor platforms', renderBarList(d.os || [], { subFn: function (o) { return o.pageviews + ' views'; } })) +
 			card('Screen Widths', 'Viewport distribution', renderBarList(d.screens || [], { empty: 'No viewport buckets yet.' })) +
-			card('Countries (Click to Filter)', 'Populated automatically behind Cloudflare / GeoIP', renderBarList(d.countries || [], { filterKey: 'country', filterValKey: 'key', empty: 'No country headers detected (Cloudflare / GeoIP optional).' })) +
+			card('Countries (Click to Filter)', 'Edge headers or local .mmdb GeoIP', renderBarList(d.countries || [], {
+				filterKey: 'country',
+				filterValKey: 'key',
+				emptyHtml: (!cfg.geoipInstalled && cfg.canManage && cfg.geoipSettingsUrl)
+					? 'No country headers detected and no local GeoIP database installed. <a href="' + esc(cfg.geoipSettingsUrl) + '">Configure Local GeoIP Database</a>.'
+					: 'No country data recorded yet.'
+			})) +
 			'</div>';
 	}
 

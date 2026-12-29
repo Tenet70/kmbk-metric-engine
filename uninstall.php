@@ -36,3 +36,4 @@ delete_option( 'kmbk_metric_engine_settings' );
 delete_option( 'kmbk_metric_engine_daily_salt' );
 delete_option( 'kmbk_metric_engine_db_version' );
 delete_option( 'kmbk_metric_engine_version' );
+delete_option( 'kmbk_metric_engine_geoip_meta' );
