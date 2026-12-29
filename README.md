@@ -25,7 +25,7 @@ Install **KMBK Metric Engine Pro** alongside KMBK Metric Engine Free to unlock:
 - **UTM Campaign Analytics & Presets + Shareable Report Links**
 - **Traffic Spike, Zero-Traffic Drop, 404 Surge & Honeypot Critical/Burst Alerts + Webhooks** (Email, Slack, Discord, Zapier)
 - **Multi-Dataset CSV/JSON Exports, Weekly/Monthly Email Digests & White-Label Printable Client Reports** (date switcher, embedded SVG trend chart, optional password gate, custom logo/title/color, and Print/Save as PDF)
-- **1-Click Verified Automatic Updates** via **KMBK License Engine**
+- **1-Click Verified Automatic Updates** via **KMBK License Server**
 
 ## Installation
 
